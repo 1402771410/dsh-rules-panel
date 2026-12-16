@@ -50,7 +50,7 @@ async function call(method, path, body) {
   return data
 }
 
-/** GitHub requires a JSON body on every POST/PATCH, including tag creation. */
+/** GitHub requires a JSON body on every POST/PATCH, including tag creation; GET must have none. */
 async function callAny(method, path, body) {
   const res = await fetch(API + path, {
     method,
@@ -61,7 +61,7 @@ async function callAny(method, path, body) {
       'Content-Type': 'application/json',
       'User-Agent': 'dsh-rules-panel-publish',
     },
-    body: body === undefined ? '{}' : JSON.stringify(body),
+    body: method === 'GET' ? undefined : JSON.stringify(body === undefined ? {} : body),
   })
   const text = await res.text()
   let data = null
