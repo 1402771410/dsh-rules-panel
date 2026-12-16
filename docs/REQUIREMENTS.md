@@ -74,16 +74,27 @@
 - 左栏的分组折叠与「文件菜单」是同一套 `renderSidebar`；主区域是 `renderDoc`，单一卡片内含 `renderQuickbar` + `renderEditView` / `renderReadView`。
 - 短线文本无法完整展示时用自带的 `tools/shots.mjs` 重新出图，不要手改 PNG。
 
+## 6.5 一键总结（v1.5.0，`summarize.js`）
+
+- **入口**：仅项目范围、非只读文件在 `renderDoc` 的 `dochead-right` 显示 `data-action="summarize"` 按钮；全局文件与只读文件不显示。运行中卡片内显示 `data-summarize="running"` 进度条 + `data-action="summarize-cancel"` 取消按钮。
+- **宿主**：`summarize.js` 的 `startSummarize(ctx, {sessionId, path, session, cwd})` 在模块级 `tasks` Map（key = `sessionId\0path`）里存 AbortController 与状态；RPC `summarize-start/status/cancel`，owner-only（走 index.js 的 peer 检查）。
+- **数据来源**：`projectRootOf(cwd)` 找 `.git` 根；`walkRules` 读规则链；`collectProjectFiles` 采 README/package.json/代码文档样本（≤24 文件、跳 node_modules/.git/dist/test/docs 等）；`conversationDigest(session)` 从 `session.deriveMessages()` 取最近 24 条 user/assistant 文本。prompt 要求只输出 Markdown、中文、有依据、不含绝对路径/密钥。
+- **模型**：`ctx.get('agentDefaultModel').currentSelection()` 拿 `{provider, model}` → `ctx.get('llm').prepareCall({provider, model, maxTokens:4096}, signal)` → `prepared.stream({...config, messages:[{role:'user',content:[{type:'text',text:prompt}],source:{kind:'dsh-rules-panel-summarize'}}], system, sessionId, purpose:'session-title', signal})`。**这是本机 DSH 0.3.0-rc.2 的契约**；升级 DSH 若 LLM 契约变了，先改这里。没有默认模型 → `rules-panel/summarize-no-model`。
+- **后台与取消**：任务不受页面生命周期影响（状态在宿主模块）；`cancelSummarize` 调 `controller.abort()`。前端 `summarizePoll` 用 `setInterval` 每 1200ms 轮询 `summarize-status`，completed 时把 `content` 作为草稿 `editDraft(scope, file, content)` 并切到编辑态——**绝不直接写盘**，用户手动保存。同一 key 运行中重复 start 返回 `alreadyRunning:true`。
+- **测试**：`test/summarize.test.mjs` 用假 llm/session，覆盖 prompt、清洗、后台完成、取消、失败与缺模型；`test/client.test.mjs` 用手动 interval pump（`loadPlugin` 的 `fireIntervals`）验证 project-only、进度条、结果填草稿。
+
 ## 7. 测试与验收关口
 
 ```bash
 node --check update.js
-node test/client.test.mjs   # 12 项：页签标签、字典键、工作区/保存、分组折叠、删除确认、空态创建、符号快捷键、空格/回车、对齐细化、阅读折叠、源码静态约束、检查更新对话框
-node test/rules.test.mjs    # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除、只读删除拒绝、删除 RPC
-node test/update.test.mjs   # 6 项：版本比较、检查更新、错误码、校验后原子写入、篡改/版本漂移拒绝、owner 权限
+node test/client.test.mjs     # 14 项：页签、字典、工作区/保存、分组折叠、删除、创建、符号快捷键、空格/回车、一键总结 UI、阅读折叠、源码约束、检查更新
+node test/rules.test.mjs      # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除
+node test/update.test.mjs     # 7 项：版本比较、多源 URL、检查更新、错误码、校验后原子写入、篡改拒绝、owner 权限
+node test/summarize.test.mjs  # 5 项：prompt、输出清洗、后台完成、取消、失败与缺模型
+node test/version.test.mjs    # 1 项：版本与 checksums 一致性
 ```
 
-- 三个文件都用 `node:test`，但 **Windows 上必须逐文件 `node` 运行**：`node --test test/` 走目录发现会 EPERM。CI / 脚本里也别用目录模式。
+- 五个文件都用 `node:test`，但 **Windows 上必须逐文件 `node` 运行**：`node --test test/` 走目录发现会 EPERM。CI / 脚本里也别用目录模式。
 - `test/update.test.mjs` 全程用假的 `fetchImpl` 喂内存文件映射（按 `sourceUrls()` 的三个 URL 匹配），不发真实网络请求，离线可跑。
 - **更新源三路回退**（v1.4.3）：`sourceUrls(path, ref)` 依次给出 API / raw / jsDelivr 三个 URL。`readRemoteFile` 逐个尝试，第一个 `ok` 且能解析的胜出；API 分支读 base64 `content`，raw/CDN 读纯文本。顺序上 API 最权威无缓存（但匿名可能 403 限流），raw/CDN 兜底（可能有几分钟缓存，尤其 `main` 分支；固定 tag 的内容不变、无缓存问题）。
 - **版本号显示**：`client.js` 顶部 `BUILTIN_VERSION` 常量在发版时由 `tools/publish.mjs` 自动写成 `package.json.version`（第 104 行附近），标题旁的徽标直接用它，所以版本号必定显示、不等 RPC。宿主 `index.js` 的 `version` RPC 只是精修兜底。挂载时还会静默 `update-check` 一次，按钮 `data-update-state` 反映 latest/available，文字随之变成"已是最新版本"或"有新版本 · 更新"。**改这两处文案要同步 `client.test.mjs` 的断言。**
@@ -95,7 +106,7 @@ node test/update.test.mjs   # 6 项：版本比较、检查更新、错误码、
 ## 8. 发布与仓库
 
 - 远程：`https://github.com/1402771410/dsh-rules-panel`（public，`main`，MIT）。`package.json` 的 repository/homepage/bugs 与 README 的 clone 地址已是真实账号。
-- 发布脚本：`node tools/publish.mjs --token=… --repo=dsh-rules-panel`（token 也可走 `GITHUB_TOKEN` 环境变量，**优先用环境变量**，别把 PAT 写在命令行或文件里）。流程：`GET /user` → 建仓（404 时 `POST /user/repos`）→ 逐文件 `git/blobs` → `git/trees`（路径相对仓库根）→ `git/commits`（已有 `main` 则挂父提交，非快进不强推）→ `git/refs`。当前 **24 个文件**（含本文件 `docs/REQUIREMENTS.md`、`CHANGELOG.md`、`version.json`、`update.js`、`test/update.test.mjs`）、一次提交；脚本自身也会被发布上去。v1.4 起脚本还会：发布前重算 `version.json.checksums`（校验 `version.json.version === package.json.version`，不一致 `exit 3`）、推完打 `v<version>` 标签并创建 GitHub Release（已存在则跳过）。
+- 发布脚本：`node tools/publish.mjs --token=… --repo=dsh-rules-panel`（token 也可走 `GITHUB_TOKEN` 环境变量，**优先用环境变量**，别把 PAT 写在命令行或文件里）。流程：`GET /user` → 建仓（404 时 `POST /user/repos`）→ 逐文件 `git/blobs` → `git/trees`（路径相对仓库根）→ `git/commits`（已有 `main` 则挂父提交，非快进不强推）→ `git/refs`。当前 **27 个文件**（含本文件 `docs/REQUIREMENTS.md`、`CHANGELOG.md`、`version.json`、`update.js`、`summarize.js`、`test/update.test.mjs`、`test/summarize.test.mjs`、`test/version.test.mjs`）、一次提交；脚本自身也会被发布上去。v1.4 起脚本还会：发布前重算 `version.json.checksums`（校验 `version.json.version === package.json.version`，不一致 `exit 3`）、推完打 `v<version>` 标签并创建 GitHub Release（已存在则跳过）。
 - `version.json` 是更新系统的唯一远端事实来源：`version`、`tag`、`released`、`notes[]`、`files[]`、`checksums{}`。**发新版本时必须同步改 `package.json.version` 与 `version.json.version`、更新 `files[]`（新增可更新文件要同时加进 `update.js` 的 `ALLOWED_FILES`）、重写 `notes[]`、并在 `CHANGELOG.md` 顶部加一节**；`checksums` 由 `publish.mjs` 自动填，不要手填。
 - 排除规则：目录 `node_modules / .git / .src / _v12`；文件名 `*.bak`、`*.deleted-*`、`.DS_Store`。注意 `_v12/` 只是发布脚本跳过，`.gitignore` 里**没有**它——用 git 命令行提交时别 `git add -A` 把它带进去。
 - 包里 `name` 是 `@local/dsh-rules-panel`（`private:false` 但带 `@local` 作用域，不适合直接发 npm）。若要改名，三处必须同步：`package.json` 的 `name`、`cordis.patch.yml` 里的 `name`、`client.js` 第 10 行 `window.__ModuleLoader__.load({ id: … })`；profile 的 `dsh.profile.bundles` 与 `dependencies` 也要跟着改。
