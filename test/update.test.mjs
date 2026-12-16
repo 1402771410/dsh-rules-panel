@@ -36,10 +36,10 @@ test('version comparison is numeric and rejects malformed input', () => {
 test('sourceUrls offers raw, CDN and API mirrors all pinned to the ref', () => {
   const urls = sourceUrls('version.json', 'v1.4.1')
   assert.equal(urls.length, 3)
-  assert.ok(urls[0].startsWith('https://raw.githubusercontent.com/' + REPO + '/v1.4.1/'))
-  assert.ok(urls[1].startsWith('https://cdn.jsdelivr.net/gh/' + REPO + '@v1.4.1/'))
-  assert.ok(urls[2].includes('api.github.com/repos/' + REPO + '/contents/version.json'))
-  assert.ok(urls[2].includes('ref=v1.4.1'))
+  assert.ok(urls[0].includes('api.github.com/repos/' + REPO + '/contents/version.json'))
+  assert.ok(urls[0].includes('ref=v1.4.1'))
+  assert.ok(urls[1].startsWith('https://raw.githubusercontent.com/' + REPO + '/v1.4.1/'))
+  assert.ok(urls[2].startsWith('https://cdn.jsdelivr.net/gh/' + REPO + '@v1.4.1/'))
 })
 
 test('checkForUpdate reads version.json through the Contents API and compares with the local version', async () => {

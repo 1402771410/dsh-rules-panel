@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/dsh-rules-panel'
     // Baked in at publish time by tools/publish.mjs so the badge always shows,
     // even before any RPC completes. The version RPC is only a fallback.
-    const BUILTIN_VERSION = '1.4.2'
+    const BUILTIN_VERSION = '1.4.3'
 
     const zh = {
       panelLabel: '规则面板',

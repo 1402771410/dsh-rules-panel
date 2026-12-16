@@ -27,14 +27,18 @@ export const RELEASE_PAGE = 'https://github.com/' + REPO + '/releases'
  */
 export function sourceUrls(path, ref) {
   return [
+    'https://api.github.com/repos/' + REPO + '/contents/' + path + '?ref=' + encodeURIComponent(ref),
     'https://raw.githubusercontent.com/' + REPO + '/' + ref + '/' + path,
     'https://cdn.jsdelivr.net/gh/' + REPO + '@' + ref + '/' + path,
-    'https://api.github.com/repos/' + REPO + '/contents/' + path + '?ref=' + encodeURIComponent(ref),
   ]
 }
 /** Kept for backward compatibility with early tests. */
 export function contentUrl(path, ref) {
-  return sourceUrls(path, ref)[2]
+  return sourceUrls(path, ref)[0]
+}
+/** Which mirrors return plain text (all but the first, the Contents API). */
+function isTextSource(index) {
+  return index !== 0
 }
 export const VERSION_FILE = 'version.json'
 export const CHECKSUM_FILE = 'CHANGELOG.md'
@@ -109,7 +113,7 @@ async function readRemoteFile(fetchImpl, path, ref) {
       continue
     }
     try {
-      if (index === 2) {
+      if (!isTextSource(index)) {
         // GitHub Contents API: { content: "<base64>", encoding: "base64" }
         const data = await response.json()
         if (!data || typeof data.content !== 'string' || data.encoding !== 'base64') throw new Error('bad API payload')

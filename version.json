@@ -1,10 +1,11 @@
 {
-  "version": "1.4.2",
-  "tag": "v1.4.2",
+  "version": "1.4.3",
+  "tag": "v1.4.3",
   "released": "2026-12-16",
   "notes": [
+    "检查更新改为三个数据源自动回退（GitHub API → raw → jsDelivr CDN），任一可达即可用，解决 fetch failed",
+    "章节大纲改为单行显示、多余横向滑动查看",
     "标题旁显示当前版本号，右上角按钮直接显示「已是最新版本」或「有新版本 · 更新」",
-    "修复检查更新报 fetch failed：改用可达的 GitHub Contents API 读取版本清单与文件，不再依赖被拦截的 raw.githubusercontent.com",
     "修复错误信息里的 {detail} 占位符未替换问题"
   ],
   "files": [
@@ -22,17 +23,17 @@
     "CHANGELOG.md"
   ],
   "checksums": {
-    "client.js": "7acd119526b18cdac3a329ac8916ea1d7e5d5e8f62df14233cae06bbac92959c",
+    "client.js": "3e27416a0f33a0f893cc0e51a9c7cd51da8e724d85368b9c0f0928bcbb45371b",
     "index.js": "78a173dde0138b62c71bf7d9a6dda732979216e4019b6171f59d1b215c3aec7e",
     "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
-    "update.js": "a6a3e07ce44dc269344eb757d4dec3e84c2bed23a22f336829d0169843726edf",
-    "package.json": "769bf2bf091b30a6bfe745fc8fba0425c2d58ad0f69ad9af4b5ff970b9df6bcf",
+    "update.js": "82e5aef74b63ef8451be069f7899cddd645534f0f5c234b66cad2809cc491a33",
+    "package.json": "581d3652cc42e96141bda7c627505db05e18bc82654f9db8ff88dacb54377b3b",
     "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
     "locale/zh.json": "5748117d4a07bdc1b8baca7a45245583262f1849fdb5f1e253be5c28f71d5e43",
     "locale/en.json": "3d03f83a43a47824c4f0c1d88beaa6dbb36763f059021bf6ab64bb951f602ace",
     "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
     "README.md": "bbe375aa53602de51dae589f9879c8b0292fa00451fcb7e2600fe6b1902c6800",
     "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
-    "CHANGELOG.md": "7b72e3d3d8f456ca79ac24ccc2158833444f08713bba4d65393f435fd723f2f0"
+    "CHANGELOG.md": "a2ef9dc79e4513f25067c37aa1d7f65da6b61bacc05e420c2335f3ad92499db4"
   }
 }
