@@ -161,10 +161,15 @@ const srcDir = join(outDir, '.src')
 mkdirSync(srcDir, { recursive: true })
 
 const panelSource = await readFile(new URL('../client.js', import.meta.url), 'utf8')
-const cssStart = panelSource.indexOf('const CSS = ' + BT)
-const cssEnd = panelSource.indexOf(BT, cssStart + 12)
-if (cssStart < 0 || cssEnd < 0) throw new Error('cannot locate the plugin stylesheet')
-const pluginCss = panelSource.slice(cssStart + 12, cssEnd)
+// The stylesheet sits on its own line after "const CSS = `" and ends with a backtick
+// on a line of its own. Do not search for the next backtick: the CSS itself does not
+// contain one today, but a match on the same line (opening tick) would yield an empty
+// slice and silently drop every style rule from the rendered pages.
+const cssOpen = panelSource.indexOf('const CSS = ' + BT + '\n')
+const cssClose = cssOpen < 0 ? -1 : panelSource.indexOf('\n' + BT, cssOpen)
+if (cssOpen < 0 || cssClose < 0) throw new Error('cannot locate the plugin stylesheet')
+const pluginCss = panelSource.slice(cssOpen + ('const CSS = ' + BT + '\n').length, cssClose)
+if (pluginCss.length < 5000) throw new Error('plugin stylesheet extraction looks wrong: ' + pluginCss.length + ' chars')
 
 const TOKENS = [
   ':root {',

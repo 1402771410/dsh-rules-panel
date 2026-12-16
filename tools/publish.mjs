@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => {
@@ -49,6 +50,30 @@ async function call(method, path, body) {
   return data
 }
 
+/** GitHub requires a JSON body on every POST/PATCH, including tag creation. */
+async function callAny(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: 'Bearer ' + TOKEN,
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json',
+      'User-Agent': 'dsh-rules-panel-publish',
+    },
+    body: body === undefined ? '{}' : JSON.stringify(body),
+  })
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok) {
+    const err = new Error(method + ' ' + path + ' -> ' + res.status + ' ' + (data?.message || text).slice(0, 200))
+    err.status = res.status
+    throw err
+  }
+  return data
+}
+
 if (!TOKEN && !DRY) {
   console.error('missing token: pass --token=ghp_xxx or set GITHUB_TOKEN')
   process.exit(2)
@@ -56,8 +81,37 @@ if (!TOKEN && !DRY) {
 
 const files = walk(ROOT)
 const listing = files.map(f => ({ abs: f, path: relative(ROOT, f).split(sep).join('/') }))
+
+// version.json carries the checksums of the shipped files. Fill them in from the
+// working tree before publishing so the pushed manifest matches the pushed bytes.
+const VERSION_FILE = join(ROOT, 'version.json')
+const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+const releaseTag = 'v' + manifest.version
+const releaseTitle = 'dsh-rules-panel ' + manifest.version
+const sha256 = buffer => createHash('sha256').update(buffer).digest('hex')
+let versionInfo = null
+try { versionInfo = JSON.parse(readFileSync(VERSION_FILE, 'utf8')) } catch { versionInfo = null }
+if (versionInfo !== null && Array.isArray(versionInfo.files)) {
+  const packageVersion = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
+  if (versionInfo.version !== packageVersion) {
+    console.error('version.json ' + versionInfo.version + ' != package.json ' + packageVersion)
+    process.exit(3)
+  }
+  versionInfo.tag = 'v' + versionInfo.version
+  versionInfo.checksums = {}
+  for (const file of versionInfo.files) {
+    const abs = join(ROOT, file)
+    versionInfo.checksums[file] = sha256(readFileSync(abs))
+  }
+  const serialized = JSON.stringify(versionInfo, null, 2) + '\n'
+  const current = readFileSync(VERSION_FILE, 'utf8')
+  if (current !== serialized) console.log('version.json checksums refreshed for ' + versionInfo.version)
+  else console.log('version.json checksums already current for ' + versionInfo.version)
+  listing.find(f => f.path === 'version.json').abs = VERSION_FILE
+}
 console.log('files: ' + listing.length)
 for (const f of listing) console.log('  ' + f.path + '  ' + statSync(f.abs).size)
+if (versionInfo !== null && Array.isArray(versionInfo.files)) writeFileSync(VERSION_FILE, JSON.stringify(versionInfo, null, 2) + '\n', 'utf8')
 if (DRY) process.exit(0)
 
 const me = await call('GET', '/user')
@@ -85,6 +139,9 @@ try {
 }
 
 const blobs = []
+if (versionInfo !== null && Array.isArray(versionInfo.files)) {
+  writeFileSync(VERSION_FILE, JSON.stringify(versionInfo, null, 2) + '\n', 'utf8')
+}
 for (const f of listing) {
   const content = readFileSync(f.abs).toString('base64')
   const blob = await call('POST', '/repos/' + OWNER + '/' + REPO + '/git/blobs', { content, encoding: 'base64' })
@@ -120,3 +177,30 @@ try {
 }
 console.log('pushed commit ' + commit.sha)
 console.log('https://github.com/' + OWNER + '/' + REPO)
+
+// Tag the release so installs pinned to v<version> resolve to this exact tree.
+if (versionInfo !== null && typeof versionInfo.tag === 'string') {
+  const tag = versionInfo.tag
+  try {
+    await callAny('GET', '/repos/' + OWNER + '/' + REPO + '/git/ref/tags/' + tag)
+    console.log('tag exists: ' + tag)
+  } catch (err) {
+    if (err.status !== 404) throw err
+    await callAny('POST', '/repos/' + OWNER + '/' + REPO + '/git/refs', { ref: 'refs/tags/' + tag, sha: commit.sha })
+    console.log('tag created: ' + tag)
+  }
+  const notes = Array.isArray(versionInfo.notes) ? versionInfo.notes : []
+  try {
+    await callAny('POST', '/repos/' + OWNER + '/' + REPO + '/releases', {
+      tag_name: tag,
+      name: releaseTitle,
+      body: notes.map(line => '- ' + line).join('\n'),
+      draft: false,
+      prerelease: false,
+    })
+    console.log('release published: ' + releaseTitle)
+  } catch (err) {
+    if (err.status !== 422) throw err
+    console.log('release already exists for ' + tag)
+  }
+}

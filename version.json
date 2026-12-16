@@ -1,0 +1,38 @@
+{
+  "version": "1.4.0",
+  "tag": "v1.4.0",
+  "released": "2026-12-16",
+  "notes": [
+    "新增「回撤」快捷按钮：在一级标题后连点生成缩进并让正文与其内容列对齐，再点一次插入空行并回到行首",
+    "新增「空格」快捷按钮：在光标处一次插入两个全角空格",
+    "新增「检查更新」与版本自动更新：版本号与更新清单取自本 GitHub 仓库的 version.json / CHANGELOG.md，下载后逐文件 SHA-256 校验再写入"
+  ],
+  "files": [
+    "client.js",
+    "index.js",
+    "rules.js",
+    "update.js",
+    "package.json",
+    "cordis.patch.yml",
+    "locale/zh.json",
+    "locale/en.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "checksums": {
+    "client.js": "155ae8a07cd41274354a3b24445f1100b608b2c51d8b8a6caa8782c3bc01f122",
+    "index.js": "eb936c5df3a4b88a037c62588bb672fb7680b6db6c242c5dc26da775cb82c82b",
+    "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
+    "update.js": "09b5d4f4a09b3d9eecaef7ea4a5053f94e933f7db332d62832daaae2116e1acc",
+    "package.json": "d6847a96764efe8e0946fbd43e1add39583e9aa8d6cf3c6a1ee11ffaff681b7f",
+    "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
+    "locale/zh.json": "b3889f93d9ab125bd9d3d04243f3a531d423b2c3b28814380f99a68b50ee8ebc",
+    "locale/en.json": "42e37af7a59536ab91f1ba30f8f69ddd6b986da1585d093974cfe39f38d841a4",
+    "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
+    "README.md": "6ab3450c1b7d1e50a3c329255db24669bf3a6dbb073d6ed7706a06c2408dd9ef",
+    "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
+    "CHANGELOG.md": "4917ce6897e96d04cd24f31c1c84d814c3137ce78927894de50ffd89fe6efbcb"
+  }
+}

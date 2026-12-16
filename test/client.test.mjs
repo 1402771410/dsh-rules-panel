@@ -402,11 +402,14 @@ test('symbol shortcuts carry Chinese labels and reveal the markdown on hover', a
   assert.equal(toolbar.length, 1)
   assert.equal(toolbar[0].props.role, 'toolbar')
   const chips = harness.find(n => typeof n.props['data-chip'] === 'string')
-  assert.deepEqual(chips.map(n => n.props['data-chip']), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'todo', 'quote', 'bold', 'italic', 'inlinecode', 'link', 'fence', 'table', 'divider'])
-  assert.deepEqual(chips.map(n => n.children[0]), ['一级标题', '二级标题', '三级标题', '无序列表', '有序列表', '待办清单', '引用', '加粗', '斜体', '行内代码', '链接', '代码块', '表格', '分隔线'])
+  assert.deepEqual(chips.map(n => n.props['data-chip']), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'todo', 'quote', 'bold', 'italic', 'inlinecode', 'link', 'fence', 'table', 'divider', 'space', 'outdent'])
+  assert.deepEqual(chips.map(n => n.children[0]), ['一级标题', '二级标题', '三级标题', '无序列表', '有序列表', '待办清单', '引用', '加粗', '斜体', '行内代码', '链接', '代码块', '表格', '分隔线', '空格', '回撤'])
+  assert.equal(chips[14].props['data-symbol'], '\u3000\u3000', '空格 carries two ideographic spaces')
+  assert.equal(chips[15].props.title, '回撤 · 向左回撤当前行（标题缩进 / 内容对齐 / 连按两次加空行）')
   assert.equal(chips[0].props.title, '一级标题 · 插入 # 标题')
   assert.equal(chips[5].props.title, '待办清单 · 插入 - [ ] 待办')
-  assert.ok(chips.every(n => typeof n.props.title === 'string' && n.props.title.includes('插入')), 'hover reveals the mark')
+  assert.ok(chips.every(n => typeof n.props.title === 'string' && n.props.title.length > 0), 'every chip explains itself on hover')
+  assert.ok(chips.slice(0, 14).every(n => n.props.title.includes('插入')), 'the 14 markdown shortcuts say they insert their mark')
   assert.ok(chips.every(n => typeof n.props['data-symbol'] === 'string' && n.props['data-symbol'].length > 0))
   const area = () => harness.find(n => n.type === 'textarea')[0].props.value
   const click = id => {
@@ -436,6 +439,106 @@ test('symbol shortcuts carry Chinese labels and reveal the markdown on hover', a
   click('divider')
   assert.match(area(), /---$/)
   assert.match(harness.text(), /未保存/)
+})
+
+test('space chip inserts two ideographic spaces; outdent aligns to heading content then opens a blank line', async () => {
+  const catalog = sampleCatalog()
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
+  harness.call(Component, props)
+  const area = () => harness.find(n => n.type === 'textarea')[0]
+  area().props.onChange({ target: { value: '# 一级标题\n正文内容' } })
+  harness.call(Component, props)
+  const chip = id => harness.find(n => n.props['data-chip'] === id)[0]
+  harness.click(chip('space'))
+  harness.call(Component, props)
+  assert.equal(area().props.value, '# 一级标题\n正文内容\u3000\u3000')
+  // First outdent on the content line under an H1 → aligned with the heading text (two characters).
+  harness.click(chip('outdent'))
+  harness.call(Component, props)
+  assert.equal(area().props.value, '# 一级标题\n\u3000\u3000正文内容\u3000\u3000')
+  assert.match(harness.text(), /未保存/)
+  // Second consecutive outdent on the same line → one empty line above, caret at column 1.
+  harness.click(chip('outdent'))
+  harness.call(Component, props)
+  assert.equal(area().props.value, '# 一级标题\n\n\u3000\u3000正文内容\u3000\u3000')
+})
+
+test('outdent under an H2 indents three characters; a single click on another line restarts the count', async () => {
+  const catalog = sampleCatalog()
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
+  harness.call(Component, props)
+  const area = () => harness.find(n => n.type === 'textarea')[0]
+  area().props.onChange({ target: { value: '## 二级标题\n二级正文' } })
+  harness.call(Component, props)
+  const chip = id => harness.find(n => n.props['data-chip'] === id)[0]
+  harness.click(chip('outdent'))
+  harness.call(Component, props)
+  assert.equal(area().props.value, '## 二级标题\n\u3000\u3000\u3000二级正文')
+  // Typing resets the double-press counter: a later outdent aligns again rather than opening a blank line.
+  area().props.onChange({ target: { value: '## 二级标题\n\u3000\u3000\u3000二级正文（补充）' } })
+  harness.call(Component, props)
+  harness.click(chip('outdent'))
+  harness.call(Component, props)
+  assert.equal(area().props.value, '## 二级标题\n\u3000\u3000\u3000二级正文（补充）')
+})
+
+test('check-update button shows the dialog, lists release notes and installs the offered version once', async () => {
+  const catalog = sampleCatalog()
+  const calls = []
+  const rpc = async (method, payload) => {
+    calls.push({ method, payload })
+    if (method === 'list') return catalog
+    if (method === 'update-check') return { current: '1.4.0', latest: '1.5.0', hasUpdate: true, tag: 'v1.5.0', released: '2026-12-20', notes: ['新功能甲', '修复乙'], page: 'https://example.invalid/releases' }
+    if (method === 'update-install') return { version: '1.5.0', previous: '1.4.0', updated: ['client.js', 'package.json'], restartRequired: true }
+    throw new Error('unexpected rpc ' + method)
+  }
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, rpc)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  const trigger = harness.find(n => n.props['data-action'] === 'update-check')
+  assert.equal(trigger.length, 1)
+  assert.deepEqual(trigger[0].children.filter(c => typeof c === 'string'), ['检查更新'])
+  harness.click(trigger[0])
+  for (let round = 0; round < 4; round += 1) {
+    await tick()
+    harness.call(Component, props)
+  }
+  assert.equal(calls.at(-1).method, 'update-check')
+  assert.equal(harness.find(n => n.props['data-dsh-rules-update'] === '').length, 1)
+  const text = harness.text()
+  assert.match(text, /当前 v1\.4\.0/)
+  assert.match(text, /最新 v1\.5\.0/)
+  assert.match(text, /新功能甲/)
+  const install = harness.find(n => n.props['data-update-install'] === '1.5.0')
+  assert.equal(install.length, 1)
+  harness.click(install[0])
+  for (let round = 0; round < 4; round += 1) {
+    await tick()
+    harness.call(Component, props)
+  }
+  assert.equal(calls.at(-1).method, 'update-install')
+  assert.equal(calls.at(-1).payload.version, '1.5.0')
+  assert.match(harness.text(), /重新打开 DSH/)
+  // Dismiss and re-check reports the up-to-date state without an install button.
+  const closeButton = harness.find(n => n.type === 'button' && n.children.includes('关闭'))[0]
+  harness.click(closeButton)
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props['data-dsh-rules-update'] === '').length, 0)
 })
 
 test('read mode folds sections and keeps the original heading levels', async () => {

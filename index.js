@@ -1,7 +1,30 @@
 /** Host half: owner-only rule operations on a Connection RPC channel. */
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { CHANNEL, RuleError, createRule, deleteRule, listRules, saveRule } from './rules.js'
+import { checkForUpdate, installUpdate } from './update.js'
 
 export const name = 'dsh-rules-panel'
+
+const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
+const UPDATE_CODES = new Set([
+  'rules-panel/update-invalid',
+  'rules-panel/update-network',
+  'rules-panel/update-checksum',
+  'rules-panel/update-version-changed',
+  'rules-panel/update-up-to-date',
+  'rules-panel/update-io',
+])
+
+async function readLocalVersion() {
+  try {
+    const parsed = JSON.parse(await readFile(join(PLUGIN_DIR, 'package.json'), 'utf8'))
+    return typeof parsed.version === 'string' ? parsed.version : '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+}
 
 function failure(code, message) {
   return { ok: false, error: { code, message, details: {} } }
@@ -43,6 +66,17 @@ export function apply(ctx) {
     }
     try {
       signal?.throwIfAborted()
+      if (method === 'update-check' || method === 'update-install') {
+        const current = await readLocalVersion()
+        try {
+          if (method === 'update-check') return { ok: true, value: await checkForUpdate({ current }) }
+          const expected = payload && typeof payload === 'object' ? payload.version : undefined
+          return { ok: true, value: await installUpdate({ expectedVersion: expected, baseDir: PLUGIN_DIR }) }
+        } catch (error) {
+          if (error instanceof RuleError && UPDATE_CODES.has(error.code)) return failure(error.code, error.message)
+          throw error
+        }
+      }
       const request = readPayload(payload)
       const sessionId = request.sessionId
       if (method === 'list') {

@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-rules-panel",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": false,
   "type": "module",
   "description": "Read, edit, and live-preview user-global and project AGENTS.md rules in one merged card beside Chat, Trajectory, and Context: collapsible scope groups and sections, a markdown symbol shortcut bar with section outline, inline delete, numbered gutter and caret counters.",
@@ -38,11 +38,14 @@
   "files": [
     "index.js",
     "rules.js",
+    "update.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
+    "version.json",
     "LICENSE",
     "docs/shots/*.png"
   ],

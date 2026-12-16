@@ -121,6 +121,27 @@ window.__ModuleLoader__.load({
       noteAgentsLocal: '本机个人覆盖层：在每个目录的基础文件之后追加读取，适合只对自己生效、不提交的临时约定（建议写进 .gitignore）。',
       noteClaudeLocal: 'Claude Code 兼容的本机覆盖层：地位等同 AGENTS.local.md，同目录排在它之后，同样不建议提交。',
       errGeneric: '操作失败，请重试。',
+      errUpdateInvalid: '远端版本信息无效，请稍后再试。',
+      errUpdateNetwork: '无法获取更新：{detail}',
+      errUpdateChecksum: '下载内容校验失败，更新已取消，本机文件未改动。',
+      errUpdateVersionChanged: '远端版本刚刚变化，请重新检查更新。',
+      errUpdateUpToDate: '当前已是最新版本。',
+      errUpdateIo: '写入更新失败：{detail}',
+      updateCheck: '检查更新',
+      updateChecking: '检查中…',
+      updateTitle: '版本更新',
+      updateCurrent: '当前 v{version}',
+      updateLatest: '最新 v{version}',
+      updateAvailable: '发现新版本 v{version}',
+      updateNone: '已是最新版本',
+      updateNotes: '更新说明',
+      updateInstall: '立即更新到 v{version}',
+      updateInstalling: '下载并校验中…',
+      updateRestart: '更新已写入，请完全退出并重新打开 DSH 使新版本生效。',
+      updateRelease: '在 GitHub 查看发布页',
+      updateClose: '关闭',
+      updateDesktopNote: '版本号与更新清单存放在 GitHub 仓库的 version.json 与 CHANGELOG.md。',
+      updateErrorDetail: '详情：{detail}',
       quickbarLabel: '规则符号快捷键',
       symGroupHead: '标题与列表',
       symGroupInline: '强调与块',
@@ -139,6 +160,10 @@ window.__ModuleLoader__.load({
       symTable: '表格',
       symDivider: '分隔线',
       symTip: '{label} · 插入 {mark}',
+      symSpace: '空格',
+      symSpaceHint: '空两格（　　 ）',
+      symOutdent: '回撤',
+      symOutdentHint: '向左回撤当前行（标题缩进 / 内容对齐 / 连按两次加空行）',
       quickOutline: '章节大纲',
       quickOutlineEmpty: '还没有章节标题',
       quickJumpHint: '跳到第 {line} 行',
@@ -252,6 +277,27 @@ window.__ModuleLoader__.load({
       noteAgentsLocal: 'A machine-local overlay: read after the base files in each directory, for temporary conventions that only apply to you and should not be committed (add it to .gitignore).',
       noteClaudeLocal: 'The Claude Code compatible local overlay: same standing as AGENTS.local.md, ordered after it in the same directory, and equally not meant to be committed.',
       errGeneric: 'The operation failed. Try again.',
+      errUpdateInvalid: 'The published version metadata is invalid. Try again later.',
+      errUpdateNetwork: 'Could not reach the update source: {detail}',
+      errUpdateChecksum: 'The downloaded files failed verification. The update was cancelled and local files are untouched.',
+      errUpdateVersionChanged: 'The published version changed. Check for updates again.',
+      errUpdateUpToDate: 'Already running the latest version.',
+      errUpdateIo: 'Could not write the update: {detail}',
+      updateCheck: 'Check for updates',
+      updateChecking: 'Checking…',
+      updateTitle: 'Version update',
+      updateCurrent: 'Current v{version}',
+      updateLatest: 'Latest v{version}',
+      updateAvailable: 'New version v{version} available',
+      updateNone: 'Up to date',
+      updateNotes: 'Release notes',
+      updateInstall: 'Update to v{version}',
+      updateInstalling: 'Downloading and verifying…',
+      updateRestart: 'The update was written. Quit and reopen DSH to run the new version.',
+      updateRelease: 'Open the releases page on GitHub',
+      updateClose: 'Close',
+      updateDesktopNote: 'The version and update manifest live in this repository: version.json and CHANGELOG.md.',
+      updateErrorDetail: 'Details: {detail}',
       quickbarLabel: 'Rule symbol shortcuts',
       symGroupHead: 'Headings and lists',
       symGroupInline: 'Emphasis and blocks',
@@ -270,6 +316,10 @@ window.__ModuleLoader__.load({
       symTable: 'Table',
       symDivider: 'Divider',
       symTip: '{label} · inserts {mark}',
+      symSpace: 'Space',
+      symSpaceHint: 'Two spaces (  )',
+      symOutdent: 'Outdent',
+      symOutdentHint: 'Pull this line left (heading indent / content alignment / twice inserts a blank line)',
       quickOutline: 'Outline',
       quickOutlineEmpty: 'No section headings yet',
       quickJumpHint: 'Jump to line {line}',
@@ -290,6 +340,12 @@ window.__ModuleLoader__.load({
       'rules-panel/invalid-target': 'errInvalidTarget',
       'rules-panel/unsupported': 'errUnsupported',
       'rules-panel/bad-request': 'errBadRequest',
+      'rules-panel/update-invalid': 'errUpdateInvalid',
+      'rules-panel/update-network': 'errUpdateNetwork',
+      'rules-panel/update-checksum': 'errUpdateChecksum',
+      'rules-panel/update-version-changed': 'errUpdateVersionChanged',
+      'rules-panel/update-up-to-date': 'errUpdateUpToDate',
+      'rules-panel/update-io': 'errUpdateIo',
     }
 
     function fmt(template, values) {
@@ -982,6 +1038,19 @@ window.__ModuleLoader__.load({
 .dsh-rules-quick-chip:disabled { opacity: .5; cursor: default; }
 .dsh-rules-quick-chip--primary { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .dsh-rules-quick-chip--primary > svg { flex: none; }
+.dsh-rules-quick-chip--tool { border-style: dashed; font-weight: 600; }
+.dsh-rules-quick-chip--tool:hover:not(:disabled) { border-style: solid; }
+.dsh-rules-update { width: min(430px, 100%); }
+.dsh-rules-update-icon { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsh-rules-line)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); }
+.dsh-rules-update-sum { margin: 5px 0 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
+.dsh-rules-update-body { margin: 9px 0 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.65; }
+.dsh-rules-update-error { color: var(--dsw-alias-state-error-primary); }
+.dsh-rules-update-ok { color: var(--dsw-alias-state-success-primary); font-weight: 600; }
+.dsh-rules-update-notes { margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--dsh-rules-line); border-radius: 9px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 60%, transparent); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.6; }
+.dsh-rules-update-notes > strong { display: block; margin-bottom: 4px; color: var(--dsw-alias-label-primary); font-size: 11px; font-weight: 650; }
+.dsh-rules-update-notes ul { margin: 0; padding-left: 16px; }
+.dsh-rules-update-notes li + li { margin-top: 2px; }
+.dsh-rules-update-foot { margin: 10px 0 0; color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 1.55; opacity: .85; }
 .dsh-rules-quick-empty { color: var(--dsw-alias-label-secondary); font-size: 11px; }
 .dsh-rules-outline-list { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
 .dsh-rules-outline-item { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 210px; padding: 2px 8px; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 1.5; cursor: pointer; }
@@ -1036,6 +1105,8 @@ window.__ModuleLoader__.load({
       const [foldedSections, setFoldedSections] = useState({})
       const [rows, setRows] = useState([])
       const [pendingDelete, setPendingDelete] = useState(null)
+      const [updateView, setUpdateView] = useState(null)
+      const outdentMemory = useRef(null)
       const areaRef = useRef(null)
       const gutterRef = useRef(null)
       const mirrorRef = useRef(null)
@@ -1519,8 +1590,9 @@ window.__ModuleLoader__.load({
                 onScroll: syncScroll,
                 onSelect: event => trackCaret(event.target),
                 onClick: event => trackCaret(event.target),
-                onKeyUp: event => trackCaret(event.target),
+                onKeyUp: event => { trackCaret(event.target); resetOutdent() },
                 onChange: (event) => {
+                  resetOutdent()
                   editDraft(activeScope, file, event.target.value)
                   trackCaret(event.target)
                 },
@@ -1563,19 +1635,27 @@ window.__ModuleLoader__.load({
           { id: 'table', label: t('symTable'), hint: '| 表头 | 表头 |', text: '| 项 | 值 |' + String.fromCharCode(10) + '| --- | --- |' + String.fromCharCode(10) + '|  |  |' },
           { id: 'divider', label: t('symDivider'), hint: '---', text: '---' },
         ]
-        const tip = (chip) => fmt(t('symTip'), { label: chip.label, mark: chip.hint })
+        // v1.4: 空格 inserts two ideographic spaces; 回撤 aligns to the heading's content column
+        // and a second consecutive press opens one empty line above with the caret at column 0.
+        const editTools = [
+          { id: 'space', label: t('symSpace'), hint: '\u3000\u3000', text: '\u3000\u3000', run: insertSpaces },
+          { id: 'outdent', label: t('symOutdent'), hint: t('symOutdentHint'), text: '\u3000\u3000', run: outdentLine },
+        ]
+        const tip = (chip) => (chip.run ? chip.label + ' · ' + chip.hint : fmt(t('symTip'), { label: chip.label, mark: chip.hint }))
         const chipNode = (chip, mode) => h('button', {
           key: chip.id,
           type: 'button',
-          className: 'dsh-rules-quick-chip',
+          className: 'dsh-rules-quick-chip' + (chip.run ? ' dsh-rules-quick-chip--tool' : ''),
           'data-chip': chip.id,
           'data-symbol': chip.text,
           title: tip(chip),
           'aria-label': tip(chip),
           disabled: busy !== null,
-          onClick: () => (mode === 'prefix'
-            ? applyLinePrefix(chip.text)
-            : insertSnippet(chip.text, { block: mode === 'block', caret: chip.caret || 0 })),
+          onClick: () => {
+            if (typeof chip.run === 'function') chip.run()
+            else if (mode === 'prefix') applyLinePrefix(chip.text)
+            else insertSnippet(chip.text, { block: mode === 'block', caret: chip.caret || 0 })
+          },
         }, chip.label)
         return h('div', { className: 'dsh-rules-quickbar', role: 'toolbar', 'aria-label': t('quickbarLabel') },
           h('div', { className: 'dsh-rules-quick-row' },
@@ -1585,7 +1665,8 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dsh-rules-quick-label' }, t('symGroupInline')),
             h('div', { className: 'dsh-rules-quick-chips' },
               inlineChips.map(chip => chipNode(chip, 'inline')),
-              blockChips.map(chip => chipNode(chip, 'block')))),
+              blockChips.map(chip => chipNode(chip, 'block')),
+              editTools.map(chip => chipNode(chip, 'tool')))),
           h('div', { className: 'dsh-rules-quick-row' },
             h('span', { className: 'dsh-rules-quick-label' }, t('quickOutline')),
             sections.length === 0
@@ -1763,6 +1844,117 @@ window.__ModuleLoader__.load({
         let position = 0
         for (let index = 0; index < target - 1; index += 1) position += lines[index].length + 1
         placeCaret(activeContent, position)
+      }
+
+      /* ---- v1.4: space shortcut + outdent ("回撤") shortcut ----
+       * 空格: inserts two full-width ideographic spaces (U+3000, one character
+       * each) at the caret, replacing any selection.
+       *
+       * 回撤: tightens the caret's line so it lines up under the heading text.
+       *   press 1 on line 2 after "# 一级标题" → prepend two characters (one
+       *           per heading level + 1: H1 → 2, H2 → 3 ...); content anywhere
+       *           under that heading gets the same indent, i.e. lines up with
+       *           the content already there.
+       *   press 2 right away on the same line → open one empty line above it
+       *           and put the caret at the very front of that empty line.
+       * Typing, moving to another line, or using another shortcut resets it.
+       */
+      const INDENT_UNIT = '\u3000\u3000'
+
+      function lineRangeOf(value, position) {
+        const safe = Math.max(0, Math.min(typeof position === 'number' ? position : value.length, value.length))
+        const previous = value.lastIndexOf(String.fromCharCode(10), safe - 1)
+        const lineStart = previous + 1
+        const nextBreak = value.indexOf(String.fromCharCode(10), safe)
+        const lineEnd = nextBreak === -1 ? value.length : nextBreak
+        return { lineStart, lineEnd, line: value.slice(lineStart, lineEnd), caret: safe }
+      }
+
+      /** Indent width, in characters, that lines content up under a heading's text. */
+      function headingIndentWidth(line) {
+        const match = /^[ \t\u3000]{0,3}(#{1,6})(?:[ \t\u3000]+|$)/.exec(line)
+        return match === null ? 0 : match[1].length + 1
+      }
+
+      function resetOutdent() {
+        outdentMemory.current = null
+      }
+
+      function insertSpaces() {
+        const file = activeFile
+        if (!file || busy !== null) return
+        const current = activeContent
+        const area = areaRef.current
+        let start = current.length
+        let end = current.length
+        try {
+          if (area && typeof area.selectionStart === 'number' && typeof area.selectionEnd === 'number') {
+            start = Math.min(area.selectionStart, area.selectionEnd)
+            end = Math.max(area.selectionStart, area.selectionEnd)
+          }
+        } catch (error) {
+          start = current.length
+          end = current.length
+        }
+        const next = current.slice(0, start) + INDENT_UNIT + current.slice(end)
+        resetOutdent()
+        editDraft(activeScope, file, next)
+        placeCaret(next, start + INDENT_UNIT.length)
+      }
+
+      function outdentLine() {
+        const file = activeFile
+        if (!file || busy !== null) return
+        const current = activeContent
+        const area = areaRef.current
+        let position = current.length
+        try {
+          if (area && typeof area.selectionStart === 'number') position = Math.max(0, Math.min(area.selectionStart, current.length))
+        } catch (error) {
+          position = current.length
+        }
+        const { lineStart, lineEnd, line, caret } = lineRangeOf(current, position)
+        const memory = outdentMemory.current
+        // Consecutive presses count only while the caret stays on the very same line text.
+        const reusable = memory !== null && memory.lineStart === lineStart && memory.line === line
+        const doubled = reusable && memory.stage === 1
+
+        if (doubled) {
+          // Second press: one empty line above, caret at the very front of it.
+          const next = current.slice(0, lineStart) + String.fromCharCode(10) + current.slice(lineStart)
+          resetOutdent()
+          editDraft(activeScope, file, next)
+          placeCaret(next, lineStart)
+          return
+        }
+
+        // First press: align with the content column of the nearest heading above.
+        if (line.trim() === '') {
+          resetOutdent()
+          return
+        }
+        if (headingIndentWidth(line) > 0) {
+          // A heading itself has nothing to align under; arm the second press which opens the empty line.
+          outdentMemory.current = { lineStart, line, stage: 1 }
+          return
+        }
+        let width = 0
+        if (lineStart > 0) {
+          const head = current.slice(0, lineStart - 1)
+          const parentLine = head.slice(head.lastIndexOf(String.fromCharCode(10)) + 1)
+          width = headingIndentWidth(parentLine)
+        }
+        const nextLine = width > 0 ? '\u3000'.repeat(width) + line.replace(/^[ \t\u3000]+/, '') : line.replace(/^[ \t\u3000]+/, '')
+        if (nextLine === line) {
+          // Already aligned: just arm the second press.
+          outdentMemory.current = { lineStart, line, stage: 1 }
+          return
+        }
+        const next = current.slice(0, lineStart) + nextLine + current.slice(lineEnd)
+        outdentMemory.current = { lineStart, line: nextLine, stage: 1 }
+        editDraft(activeScope, file, next)
+        const delta = nextLine.length - line.length
+        placeCaret(next, Math.max(lineStart, caret + delta))
       }
 
       function foldTree(blocks) {
@@ -2001,6 +2193,72 @@ window.__ModuleLoader__.load({
       }
 
       const alertError = actionError ?? (catalog !== null ? loadError : null)
+      /* ---- v1.4: version update against the GitHub repository ---- */
+      async function checkUpdate() {
+        setUpdateView({ state: 'checking', error: null, info: null })
+        try {
+          const info = await rpc('update-check', {})
+          setUpdateView({ state: 'ready', error: null, info })
+        } catch (error) {
+          setUpdateView({ state: 'error', error, info: null })
+        }
+      }
+
+      async function installUpdateNow(version) {
+        setUpdateView({ state: 'installing', info: updateView?.info ?? null, error: null, target: version })
+        try {
+          const result = await rpc('update-install', { version })
+          setUpdateView({ state: 'installed', info: updateView?.info ?? null, error: null, result })
+        } catch (error) {
+          setUpdateView({ state: 'error', info: updateView?.info ?? null, error })
+        }
+      }
+
+      function renderUpdateDialog() {
+        const view = updateView
+        if (view === null) return null
+        const info = view.info
+        const checking = view.state === 'checking'
+        const installing = view.state === 'installing'
+        const installed = view.state === 'installed'
+        const busyUpdate = checking || installing
+        return h('div', {
+          className: 'dsh-rules-scrim',
+          'data-dsh-rules-update': '',
+          onClick: (event) => { if (event.target === event.currentTarget && !busyUpdate) setUpdateView(null) },
+        },
+        h('div', { className: 'dsh-rules-dialog dsh-rules-update', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('updateTitle') },
+          h('div', { className: 'dsh-rules-dialog-head' },
+            h('span', { className: 'dsh-rules-dialog-icon dsh-rules-update-icon' }, h(Icon, { name: 'refresh', size: 16 })),
+            h('div', null,
+              h('h3', { className: 'dsh-rules-dialog-title' }, t('updateTitle')),
+              info !== null && view.state === 'ready'
+                ? h('p', { className: 'dsh-rules-update-sum' }, fmt(t('updateCurrent'), { version: info.current }) + ' → ' + fmt(t('updateLatest'), { version: info.latest }))
+                : null)),
+          checking ? h('p', { className: 'dsh-rules-update-body' }, t('updateChecking')) : null,
+          info !== null && (view.state === 'ready' || installing || installed) && info.notes.length > 0
+            ? h('div', { className: 'dsh-rules-update-notes' },
+              h('strong', null, t('updateNotes')),
+              h('ul', null, info.notes.map((line, index) => h('li', { key: 'n' + index }, line))))
+            : null,
+          view.state === 'error'
+            ? h('p', { className: 'dsh-rules-update-body dsh-rules-update-error', role: 'alert' }, prettyError(t, view.error), view.error && view.error.message ? ' ' + fmt(t('updateErrorDetail'), { detail: view.error.message }) : '')
+            : null,
+          installed
+            ? h('p', { className: 'dsh-rules-update-body dsh-rules-update-ok', role: 'status' }, t('updateRestart'))
+            : null,
+          view.state === 'ready' && info !== null && !info.hasUpdate
+            ? h('p', { className: 'dsh-rules-update-body' }, t('updateNone'))
+            : null,
+          h('p', { className: 'dsh-rules-update-foot' }, t('updateDesktopNote')),
+          h('div', { className: 'dsh-rules-dialog-actions' },
+            h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--quiet', disabled: busyUpdate, onClick: () => setUpdateView(null) }, t('updateClose')),
+            info !== null && view.state === 'ready' && info.hasUpdate
+              ? h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--primary', 'data-update-install': info.latest, onClick: () => { void installUpdateNow(info.latest) } }, fmt(t('updateInstall'), { version: info.latest }))
+              : installing
+                ? h('span', { className: 'dsh-rules-update-body' }, t('updateInstalling'))
+                : null)))
+      }
       let workspaceContent = null
       if (catalog === null) {
         workspaceContent = renderState()
@@ -2029,13 +2287,15 @@ window.__ModuleLoader__.load({
               h('p', { className: 'dsh-rules-subtitle' }, t('subtitle')))),
           h('div', { className: 'dsh-rules-topactions' },
             dirtyCount > 0 ? h('span', { className: 'dsh-rules-unsaved-badge', role: 'status' }, fmt(t('unsavedCount'), { count: dirtyCount })) : null,
+            h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--ghost', 'data-action': 'update-check', disabled: busy !== null, onClick: () => { void checkUpdate() } }, h(Icon, { name: 'refresh', size: 14 }), updateView?.state === 'checking' ? t('updateChecking') : t('updateCheck')),
             h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--ghost', disabled: busy !== null, onClick: requestReload }, h(Icon, { name: 'refresh', size: 14 }), busy === 'load' ? t('loadingShort') : t('refresh')))),
         notice !== null ? banner('ok', notice.text, () => setNotice(null)) : null,
         alertError !== null ? banner('error', prettyError(t, alertError), () => { setActionError(null); setLoadError(null) }) : null,
         catalog === null
           ? workspaceContent
           : h('main', { className: 'dsh-rules-main' }, renderSidebar(), h('div', { className: 'dsh-rules-workspace' }, workspaceContent)),
-        pendingDelete !== null && catalog !== null ? renderDeleteDialog() : null))
+        pendingDelete !== null && catalog !== null ? renderDeleteDialog() : null,
+        renderUpdateDialog()))
     }
 
     return {

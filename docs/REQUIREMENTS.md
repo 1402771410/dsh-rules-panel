@@ -61,9 +61,12 @@
 - **delete 是软删除**：改名到同目录 `{path}.deleted-{YYYYMMDDTHHMMSSZ}-{6位hex}.bak`；拒绝只读 / 符号链接；传了 `revision` 且不一致则 `conflict`。
 - 错误码属于对外契约，前端按 code/message 显示：`bad-request`、`session-not-found`、`not-found`、`read-only`、`conflict`、`too-large`、`already-exists`、`invalid-target`、`forbidden`、`unsupported`、`io`、`transport`。
 
-## 6. UI 约定（用户明确要求：**不要改工具条布局**）
+## 6. UI 约定（用户明确要求：**不要改工具条布局**——v1.4 只在第二排末尾**追加**了「空格」「回撤」两个键，前两排的行结构、三行总布局未动）
 
-- 顶部符号条在 `renderQuickbar`，**三行**：第一行 7 个行首键（一级/二级/三级标题、无序列表、有序列表、待办清单、引用）；第二行 4 个行内键（加粗、斜体、行内代码、链接）+ 3 个块级键（代码块、表格、分隔线），共 **14 个 chip**；第三行是「章节大纲」跳行。只读或阅读态不渲染，`busy` 时按钮禁用。
+- 顶部符号条在 `renderQuickbar`，**三行**：第一行 7 个行首键（一级/二级/三级标题、无序列表、有序列表、待办清单、引用）；第二行 4 个行内键（加粗、斜体、行内代码、链接）+ 3 个块级键（代码块、表格、分隔线）+ **v1.4 的两个编辑键「空格」「回撤」**（`editTools`，走 `chip.run` 而不是插入模板，带 `.dsh-rules-quick-chip--tool` 样式），共 **16 个 chip**；第三行是「章节大纲」跳行。只读或阅读态不渲染，`busy` 时按钮禁用。
+- **空格** `insertSpaces`：在光标处插入 `\u3000\u3000`（两个全角空格，各占一个汉字宽），替换选区，`resetOutdent()` 清零连击。
+- **回撤** `outdentLine`：单击把当前行收紧到标题正文的内容列——参照**紧挨光标行上方的物理上一行**，仅当它是标题（`^[ \t\u3000]{0,3}(#{1,6})(?:\s+|$)`）时宽度 = `#` 个数 + 1 个全角空格，H1→2、H2→3、H3→4；先剥掉行首已有空白再加该宽度；上一行不是标题时只剥空白。**连击两下**（同一 `lineStart` 且行文本 `memory.line` 未变）在该行**上方**插入一个 `\n`，光标落到新空行的 `lineStart`（即空行第 0 列），并清零计数。空行/标题行上单击只"上膛"（`stage: 1`）不改内容。`onChange`、`onKeyUp`、`insertSpaces`、保存、刷新、切文件都会 `resetOutdent()`；`outdentMemory` 是 `useRef(null)`，不进 state/localStorage。
+- **版本更新**：右上角 `data-action="update-check"` 按钮 → `rpc('update-check')` → 返回 `{ current, latest, hasUpdate, released, notes, tag, page }`；对话框 `data-dsh-rules-update` 列出更新说明与 `data-update-install="<version>"` 按钮 → `rpc('update-install', { version })` → 成功后提示重启 DSH。错误码 `errUpdate*` 六种都在 `ERROR_KEYS` 与两份字典里。
 - 按钮只写**中文名**，符号通过 `title` / `aria-label` 悬停显示（`data-symbol` 存实际插入文本）。**实际插入的是纯标记，不含示例词**：`# `、`## `、`### `、`- `、`1. `、`- [ ] `、`> `、`****`、`**`、`` `` ``、`[]()`、三反引号围栏、三行表格骨架、`---`。
 - 行首键 `applyLinePrefix`：保留缩进，先剥掉已有的 `#{1,6}\s+`、`[-*+]\s+(?:\[[ xX]\]\s+)?`、`>\s+`、`\d+[.)]\s+`，再套新标记——**替换不叠加**（二级标题点一级就是降级），光标落到行尾。
 - 行内 / 块级 `insertSnippet`：`caret` 偏移为负——加粗 `-2`、斜体 `-1`、行内代码 `-1`、链接 `-3`（落在 `[]` 内）、围栏 `-5`（落在块内空行）；块级插入时若光标不在行首且前一个字符不是换行会先补 `\n`，但**不补尾随换行**。
@@ -74,22 +77,28 @@
 ## 7. 测试与验收关口
 
 ```bash
-node --check client.js
-node --check index.js
-node test/client.test.mjs   # 9 项：页签标签、字典键、工作区/保存、分组折叠、删除确认、空态创建、快捷键、阅读折叠、源码静态约束
+node --check update.js
+node test/client.test.mjs   # 12 项：页签标签、字典键、工作区/保存、分组折叠、删除确认、空态创建、符号快捷键、空格/回撤、对齐细化、阅读折叠、源码静态约束、检查更新对话框
 node test/rules.test.mjs    # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除、只读删除拒绝、删除 RPC
+node test/update.test.mjs   # 6 项：版本比较、检查更新、错误码、校验后原子写入、篡改/版本漂移拒绝、owner 权限
 ```
 
-- 两个文件都用 `node:test`，但 **Windows 上必须逐文件 `node` 运行**：`node --test test/` 走目录发现会 EPERM。CI / 脚本里也别用目录模式。
-- `client.test.mjs` 内置极简 React 替身（`createElement/useState/useRef/useEffect` + 手工重渲染），不需要装 React / jsdom / 浏览器。改组件 hooks 用法时先确认替身支持。
+- 三个文件都用 `node:test`，但 **Windows 上必须逐文件 `node` 运行**：`node --test test/` 走目录发现会 EPERM。CI / 脚本里也别用目录模式。
+- `test/update.test.mjs` 用假的 `fetchImpl` 喂内存文件映射，不发真实网络请求；最后一条会调用真实 `update-check`（未联网时得到 `update-network`，联网且远端版本 ≥ 本机时可能得到 `update-invalid`/`update-network` 等，断言只要求错误码在白名单内，不会因为发版而变红）。**注意该测试会真实访问 raw.githubusercontent.com 一次**，离线环境仍应通过。
+- `client.test.mjs` 内置极简 React 替身（`createElement/useState/useRef/useEffect` + 手工重渲染），不需要装 React / jsdom / 浏览器。改组件 hooks 用法时先确认替身支持。`click` 只分派 `onClick`，不模拟焦点/selection，所以回撤测试通过 `onChange({ target: { value } })` 喂文本、断言 `textarea.props.value`。
+- **`tools/shots.mjs` 的 CSS 提取曾有个静默 bug**：原写法 `indexOf('\\n')` 从 `cssStart + 12` 开始找下一个反引号，而 `const CSS = \`` 后面紧跟换行、反引号与声明同一行——`cssStart + 12` 正好越过开头的 tick、下一个字符就是行内首个 tick？实测 `slice(cssStart+12, cssEnd)` 长度为 0，生成的 HTML 完全没有样式（截图退化成无样式页面）。现已改成按行定位 `const CSS = \`\\n` 与行首的收起反引号，并断言长度 > 5000。改 `shots.mjs` 或移动 `const CSS` 时留意这一点。
 - 改任何渲染或 CSS 后，上面的静态断言必须仍过；截图用 `node tools/shots.mjs` 生成 `docs/shots/.src/*.html`，再用无头 Chrome 2× 截（尺寸见 README「开发与测试」），`.src/` 不入库。
 
 ## 8. 发布与仓库
 
 - 远程：`https://github.com/1402771410/dsh-rules-panel`（public，`main`，MIT）。`package.json` 的 repository/homepage/bugs 与 README 的 clone 地址已是真实账号。
-- 发布脚本：`node tools/publish.mjs --token=… --repo=dsh-rules-panel`（token 也可走 `GITHUB_TOKEN` 环境变量，**优先用环境变量**，别把 PAT 写在命令行或文件里）。流程：`GET /user` → 建仓（404 时 `POST /user/repos`）→ 逐文件 `git/blobs` → `git/trees`（路径相对仓库根）→ `git/commits`（已有 `main` 则挂父提交，非快进不强推）→ `git/refs`。当前 **20 个文件**（含本文件 `docs/REQUIREMENTS.md`）、一次提交；脚本自身也会被发布上去。
+- 发布脚本：`node tools/publish.mjs --token=… --repo=dsh-rules-panel`（token 也可走 `GITHUB_TOKEN` 环境变量，**优先用环境变量**，别把 PAT 写在命令行或文件里）。流程：`GET /user` → 建仓（404 时 `POST /user/repos`）→ 逐文件 `git/blobs` → `git/trees`（路径相对仓库根）→ `git/commits`（已有 `main` 则挂父提交，非快进不强推）→ `git/refs`。当前 **24 个文件**（含本文件 `docs/REQUIREMENTS.md`、`CHANGELOG.md`、`version.json`、`update.js`、`test/update.test.mjs`）、一次提交；脚本自身也会被发布上去。v1.4 起脚本还会：发布前重算 `version.json.checksums`（校验 `version.json.version === package.json.version`，不一致 `exit 3`）、推完打 `v<version>` 标签并创建 GitHub Release（已存在则跳过）。
+- `version.json` 是更新系统的唯一远端事实来源：`version`、`tag`、`released`、`notes[]`、`files[]`、`checksums{}`。**发新版本时必须同步改 `package.json.version` 与 `version.json.version`、更新 `files[]`（新增可更新文件要同时加进 `update.js` 的 `ALLOWED_FILES`）、重写 `notes[]`、并在 `CHANGELOG.md` 顶部加一节**；`checksums` 由 `publish.mjs` 自动填，不要手填。
 - 排除规则：目录 `node_modules / .git / .src / _v12`；文件名 `*.bak`、`*.deleted-*`、`.DS_Store`。注意 `_v12/` 只是发布脚本跳过，`.gitignore` 里**没有**它——用 git 命令行提交时别 `git add -A` 把它带进去。
 - 包里 `name` 是 `@local/dsh-rules-panel`（`private:false` 但带 `@local` 作用域，不适合直接发 npm）。若要改名，三处必须同步：`package.json` 的 `name`、`cordis.patch.yml` 里的 `name`、`client.js` 第 10 行 `window.__ModuleLoader__.load({ id: … })`；profile 的 `dsh.profile.bundles` 与 `dependencies` 也要跟着改。
+
+- **升级后的自更新限制**：`update-install` 只写文件，不会重启宿主进程——客户端在已加载旧 `client.js` 的页面里发出更新，写完后必须"完全退出并重新打开 DSH"。更新清单只接受 `ALLOWED_FILES` 白名单路径，且 `files[]` 必须含 `package.json` 与 `client.js`；`checksums[file]` 必须是 64 位小写 hex，否则 `update-invalid`；任一文件 SHA-256 不匹配或 `package.json.version !== version.json.version` 时整批拒绝（先全部下载校验完毕后才开始写盘）。
+- **`publish.mjs` 注意事项**：`GET /git/ref/tags/<tag>` 404 时用 `callAny('POST', ...)` 带 `{}` 体创建标签（GitHub 对空 body 的 POST 会 400/411）；创建 Release 用 `POST /releases`，已存在返回 422 时忽略。`version.json` 的 `checksums` 只覆盖 `files[]` 里列出的 12 个文件——`docs/`、`tools/`、`test/` 不在更新范围内，所以改了它们不用发版。**`tools/publish.mjs` 自身不在 `files[]` 里**，它只随仓库变更走。
 
 ## 9. 踩过的坑（务必记住）
 
