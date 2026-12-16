@@ -61,11 +61,11 @@
 - **delete 是软删除**：改名到同目录 `{path}.deleted-{YYYYMMDDTHHMMSSZ}-{6位hex}.bak`；拒绝只读 / 符号链接；传了 `revision` 且不一致则 `conflict`。
 - 错误码属于对外契约，前端按 code/message 显示：`bad-request`、`session-not-found`、`not-found`、`read-only`、`conflict`、`too-large`、`already-exists`、`invalid-target`、`forbidden`、`unsupported`、`io`、`transport`。
 
-## 6. UI 约定（用户明确要求：**不要改工具条布局**——v1.4 只在第二排末尾**追加**了「空格」「回撤」两个键，前两排的行结构、三行总布局未动）
+## 6. UI 约定（用户明确要求：**不要改工具条布局**——v1.4 只在第二排末尾**追加**了「空格」「回车」两个键，前两排的行结构、三行总布局未动。v1.4.1 中原「回撤」按钮改名为「回车」/ Enter，两个键取消加粗以统一字体）
 
-- 顶部符号条在 `renderQuickbar`，**三行**：第一行 7 个行首键（一级/二级/三级标题、无序列表、有序列表、待办清单、引用）；第二行 4 个行内键（加粗、斜体、行内代码、链接）+ 3 个块级键（代码块、表格、分隔线）+ **v1.4 的两个编辑键「空格」「回撤」**（`editTools`，走 `chip.run` 而不是插入模板，带 `.dsh-rules-quick-chip--tool` 样式），共 **16 个 chip**；第三行是「章节大纲」跳行。只读或阅读态不渲染，`busy` 时按钮禁用。
+- 顶部符号条在 `renderQuickbar`，**三行**：第一行 7 个行首键（一级/二级/三级标题、无序列表、有序列表、待办清单、引用）；第二行 4 个行内键（加粗、斜体、行内代码、链接）+ 3 个块级键（代码块、表格、分隔线）+ **v1.4 的两个编辑键「空格」「回车」**（`editTools`，走 `chip.run` 而不是插入模板，带 `.dsh-rules-quick-chip--tool` 样式，v1.4.1 起仅虚线边框、**不加粗**，字体与其它 14 个 chip 一致），共 **16 个 chip**；第三行是「章节大纲」跳行。只读或阅读态不渲染，`busy` 时按钮禁用。
 - **空格** `insertSpaces`：在光标处插入 `\u3000\u3000`（两个全角空格，各占一个汉字宽），替换选区，`resetOutdent()` 清零连击。
-- **回撤** `outdentLine`：单击把当前行收紧到标题正文的内容列——参照**紧挨光标行上方的物理上一行**，仅当它是标题（`^[ \t\u3000]{0,3}(#{1,6})(?:\s+|$)`）时宽度 = `#` 个数 + 1 个全角空格，H1→2、H2→3、H3→4；先剥掉行首已有空白再加该宽度；上一行不是标题时只剥空白。**连击两下**（同一 `lineStart` 且行文本 `memory.line` 未变）在该行**上方**插入一个 `\n`，光标落到新空行的 `lineStart`（即空行第 0 列），并清零计数。空行/标题行上单击只"上膛"（`stage: 1`）不改内容。`onChange`、`onKeyUp`、`insertSpaces`、保存、刷新、切文件都会 `resetOutdent()`；`outdentMemory` 是 `useRef(null)`，不进 state/localStorage。
+- **回车** `outdentLine`（v1.4.1 前叫「回撤」，功能不变）：单击把当前行收紧到标题正文的内容列——参照**紧挨光标行上方的物理上一行**，仅当它是标题（`^[ \t\u3000]{0,3}(#{1,6})(?:\s+|$)`）时宽度 = `#` 个数 + 1 个全角空格，H1→2、H2→3、H3→4；先剥掉行首已有空白再加该宽度；上一行不是标题时只剥空白。**连击两下**（同一 `lineStart` 且行文本 `memory.line` 未变）在该行**上方**插入一个 `\n`，光标落到新空行的 `lineStart`（即空行第 0 列），并清零计数。空行/标题行上单击只"上膛"（`stage: 1`）不改内容。`onChange`、`onKeyUp`、`insertSpaces`、保存、刷新、切文件都会 `resetOutdent()`；`outdentMemory` 是 `useRef(null)`，不进 state/localStorage。
 - **版本更新**：右上角 `data-action="update-check"` 按钮 → `rpc('update-check')` → 返回 `{ current, latest, hasUpdate, released, notes, tag, page }`；对话框 `data-dsh-rules-update` 列出更新说明与 `data-update-install="<version>"` 按钮 → `rpc('update-install', { version })` → 成功后提示重启 DSH。错误码 `errUpdate*` 六种都在 `ERROR_KEYS` 与两份字典里。
 - 按钮只写**中文名**，符号通过 `title` / `aria-label` 悬停显示（`data-symbol` 存实际插入文本）。**实际插入的是纯标记，不含示例词**：`# `、`## `、`### `、`- `、`1. `、`- [ ] `、`> `、`****`、`**`、`` `` ``、`[]()`、三反引号围栏、三行表格骨架、`---`。
 - 行首键 `applyLinePrefix`：保留缩进，先剥掉已有的 `#{1,6}\s+`、`[-*+]\s+(?:\[[ xX]\]\s+)?`、`>\s+`、`\d+[.)]\s+`，再套新标记——**替换不叠加**（二级标题点一级就是降级），光标落到行尾。
@@ -78,7 +78,7 @@
 
 ```bash
 node --check update.js
-node test/client.test.mjs   # 12 项：页签标签、字典键、工作区/保存、分组折叠、删除确认、空态创建、符号快捷键、空格/回撤、对齐细化、阅读折叠、源码静态约束、检查更新对话框
+node test/client.test.mjs   # 12 项：页签标签、字典键、工作区/保存、分组折叠、删除确认、空态创建、符号快捷键、空格/回车、对齐细化、阅读折叠、源码静态约束、检查更新对话框
 node test/rules.test.mjs    # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除、只读删除拒绝、删除 RPC
 node test/update.test.mjs   # 6 项：版本比较、检查更新、错误码、校验后原子写入、篡改/版本漂移拒绝、owner 权限
 ```

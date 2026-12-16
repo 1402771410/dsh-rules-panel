@@ -162,8 +162,8 @@ window.__ModuleLoader__.load({
       symTip: '{label} · 插入 {mark}',
       symSpace: '空格',
       symSpaceHint: '空两格（　　 ）',
-      symOutdent: '回撤',
-      symOutdentHint: '向左回撤当前行（标题缩进 / 内容对齐 / 连按两次加空行）',
+      symOutdent: '回车',
+      symOutdentHint: '对齐当前行（标题缩进 / 内容对齐 / 连按两次加空行）',
       quickOutline: '章节大纲',
       quickOutlineEmpty: '还没有章节标题',
       quickJumpHint: '跳到第 {line} 行',
@@ -318,8 +318,8 @@ window.__ModuleLoader__.load({
       symTip: '{label} · inserts {mark}',
       symSpace: 'Space',
       symSpaceHint: 'Two spaces (  )',
-      symOutdent: 'Outdent',
-      symOutdentHint: 'Pull this line left (heading indent / content alignment / twice inserts a blank line)',
+      symOutdent: 'Enter',
+      symOutdentHint: 'Align this line (heading indent / content alignment / twice inserts a blank line)',
       quickOutline: 'Outline',
       quickOutlineEmpty: 'No section headings yet',
       quickJumpHint: 'Jump to line {line}',
@@ -1038,7 +1038,7 @@ window.__ModuleLoader__.load({
 .dsh-rules-quick-chip:disabled { opacity: .5; cursor: default; }
 .dsh-rules-quick-chip--primary { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-brand-primary); font-weight: 600; }
 .dsh-rules-quick-chip--primary > svg { flex: none; }
-.dsh-rules-quick-chip--tool { border-style: dashed; font-weight: 600; }
+.dsh-rules-quick-chip--tool { border-style: dashed; }
 .dsh-rules-quick-chip--tool:hover:not(:disabled) { border-style: solid; }
 .dsh-rules-update { width: min(430px, 100%); }
 .dsh-rules-update-icon { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsh-rules-line)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); }
