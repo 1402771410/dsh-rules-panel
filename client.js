@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/dsh-rules-panel'
     // Baked in at publish time by tools/publish.mjs so the badge always shows,
     // even before any RPC completes. The version RPC is only a fallback.
-    const BUILTIN_VERSION = '1.4.3'
+    const BUILTIN_VERSION = '1.5.0'
 
     const zh = {
       panelLabel: '规则面板',
@@ -147,6 +147,14 @@ window.__ModuleLoader__.load({
       updateDesktopNote: '版本号与更新清单存放在 GitHub 仓库的 version.json 与 CHANGELOG.md。',
       updateErrorDetail: '详情：{detail}',
       versionHint: '当前已安装版本 v{version}',
+      summarizeBtn: '一键总结',
+      summarizeTitle: '根据项目代码、文档与历史对话，让 DSH 自动生成这份项目规则（后台运行，关闭窗口也会继续）',
+      summarizeStarting: '正在启动总结…',
+      summarizeHint: '正在总结项目规则：{phase}',
+      summarizeCancel: '取消总结',
+      summarizeDone: '已生成规则草稿，请检查后保存',
+      summarizeCancelled: '已取消总结',
+      summarizeFailed: '总结失败，请重试或更换模型',
       quickbarLabel: '规则符号快捷键',
       symGroupHead: '标题与列表',
       symGroupInline: '强调与块',
@@ -305,6 +313,14 @@ window.__ModuleLoader__.load({
       updateDesktopNote: 'The version and update manifest live in this repository: version.json and CHANGELOG.md.',
       updateErrorDetail: 'Details: {detail}',
       versionHint: 'Installed version v{version}',
+      summarizeBtn: 'One-click rules',
+      summarizeTitle: 'Let DSH write this project rule from the code, docs and conversation history (runs in the background, safe to close the window)',
+      summarizeStarting: 'Starting summary…',
+      summarizeHint: 'Summarizing project rules: {phase}',
+      summarizeCancel: 'Cancel summary',
+      summarizeDone: 'Rule draft generated — review and save it',
+      summarizeCancelled: 'Summary cancelled',
+      summarizeFailed: 'Summary failed — retry or change the model',
       quickbarLabel: 'Rule symbol shortcuts',
       symGroupHead: 'Headings and lists',
       symGroupInline: 'Emphasis and blocks',
@@ -353,6 +369,8 @@ window.__ModuleLoader__.load({
       'rules-panel/update-version-changed': 'errUpdateVersionChanged',
       'rules-panel/update-up-to-date': 'errUpdateUpToDate',
       'rules-panel/update-io': 'errUpdateIo',
+      'rules-panel/summarize-failed': 'summarizeFailed',
+      'rules-panel/summarize-no-model': 'summarizeFailed',
     }
 
     function fmt(template, values) {
@@ -743,6 +761,12 @@ window.__ModuleLoader__.load({
 .dsh-rules-btn--quiet { border-color: var(--dsw-alias-border-l1); background: transparent; color: var(--dsw-alias-label-secondary); font-weight: 500; }
 .dsh-rules-btn--quiet:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
 .dsh-rules-btn--update { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsh-rules-line)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, var(--dsw-alias-bg-base)); font-weight: 600; }
+.dsh-rules-summarize-btn { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, var(--dsh-rules-line)); }
+.dsh-rules-summarize-bar { display: flex; flex: none; align-items: center; gap: 9px; flex-wrap: wrap; margin: 0 14px 10px; padding: 8px 11px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsh-rules-line)); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-label-primary); font-size: 11.5px; line-height: 1.55; }
+.dsh-rules-summarize-spin { flex: none; width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); border-top-color: var(--dsw-alias-brand-primary); border-radius: 50%; animation: dsh-rules-spin 800ms linear infinite; }
+@keyframes dsh-rules-spin { to { transform: rotate(360deg); } }
+.dsh-rules-summarize-cancel { margin-left: auto; min-height: 24px; padding: 2px 9px; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .dsh-rules-summarize-spin { animation: none; } }
 .dsh-rules-banner { display: flex; flex: none; align-items: flex-start; gap: 8px; padding: 8px 11px; margin: 0; border: 1px solid; border-radius: 10px; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
 .dsh-rules-banner > span { flex: 1; min-width: 0; }
 .dsh-rules-banner--ok { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 32%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, var(--dsw-alias-bg-layer-1)); }
@@ -1119,6 +1143,7 @@ window.__ModuleLoader__.load({
       const [updateView, setUpdateView] = useState(null)
       const [localVersion, setLocalVersion] = useState(BUILTIN_VERSION)
       const [updateState, setUpdateState] = useState('idle') // idle | checking | latest | available | error
+      const [summarize, setSummarize] = useState({ status: 'idle', phase: '' })
       const outdentMemory = useRef(null)
       const areaRef = useRef(null)
       const gutterRef = useRef(null)
@@ -1242,6 +1267,89 @@ window.__ModuleLoader__.load({
         window.addEventListener('beforeunload', warn)
         return () => window.removeEventListener('beforeunload', warn)
       }, [dirtyCount])
+
+      /* ---- v1.5: one-click rules summarization (project scope only) ---- */
+      const summarizePoll = useRef(null)
+      const summarizeKey = useRef(null)
+
+      function clearSummarizePolling() {
+        if (summarizePoll.current !== null) {
+          clearInterval(summarizePoll.current)
+          summarizePoll.current = null
+        }
+      }
+
+      function applySummaryResult(content) {
+        const file = activeFile
+        const scope = activeScope
+        if (!file || scope !== 'project') return
+        editDraft(scope, file, typeof content === 'string' ? content : '')
+        setNotice({ text: t('summarizeDone') })
+        chooseMode('edit')
+      }
+
+      function watchSummarize(key) {
+        clearSummarizePolling()
+        summarizePoll.current = setInterval(async () => {
+          if (summarizeKey.current !== key) {
+            clearSummarizePolling()
+            return
+          }
+          try {
+            const status = await rpc('summarize-status', { sessionId, path: key })
+            if (!status || summarizeKey.current !== key) return
+            if (status.status === 'completed') {
+              clearSummarizePolling()
+              setSummarize({ status: 'idle', phase: '' })
+              applySummaryResult(status.content)
+            } else if (status.status === 'failed' || status.status === 'cancelled') {
+              clearSummarizePolling()
+              setSummarize({ status: 'idle', phase: '' })
+              if (status.status === 'failed') setActionError(Object.assign(new Error(status.error || t('summarizeFailed')), { code: 'rules-panel/summarize-failed' }))
+              else setNotice({ text: t('summarizeCancelled') })
+            } else {
+              setSummarize({ status: 'running', phase: status.phase || '' })
+            }
+          } catch {
+            /* transient poll failure: keep the timer, never break the panel */
+          }
+        }, 1200)
+      }
+
+      async function startSummarizeNow() {
+        const file = activeFile
+        if (!file || activeScope !== 'project' || file.readOnly === true || busy !== null) return
+        const key = file.path
+        setActionError(null)
+        setSummarize({ status: 'running', phase: t('summarizeStarting') })
+        try {
+          const result = await rpc('summarize-start', { sessionId, scope: 'project', path: key })
+          summarizeKey.current = key
+          if (result && result.status === 'completed') {
+            setSummarize({ status: 'idle', phase: '' })
+            applySummaryResult(result.content)
+            return
+          }
+          watchSummarize(key)
+        } catch (error) {
+          setSummarize({ status: 'idle', phase: '' })
+          setActionError(error)
+        }
+      }
+
+      async function cancelSummarizeNow() {
+        const key = summarizeKey.current
+        if (!key) return
+        clearSummarizePolling()
+        setSummarize({ status: 'idle', phase: '' })
+        try {
+          await rpc('summarize-cancel', { sessionId, path: key })
+        } catch {
+          /* cancellation is best-effort */
+        }
+      }
+
+      useEffect(() => () => clearSummarizePolling(), [])
 
       function requestReload() {
         if (busy) return
@@ -1550,6 +1658,16 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dsh-rules-status', 'data-tone': readOnly ? 'muted' : dirty ? 'warn' : 'ok', role: 'status' }, readOnly ? t('stateReadOnly') : dirty ? t('stateUnsaved') : t('stateSaved'))),
                 h('code', { className: 'dsh-rules-doc-sub', title: file.path }, file.path))),
             h('div', { className: 'dsh-rules-dochead-right' },
+              activeScope === 'project' && !readOnly && summarize.status !== 'running'
+                ? h('button', {
+                  type: 'button',
+                  className: 'dsh-rules-btn dsh-rules-btn--quiet dsh-rules-summarize-btn',
+                  'data-action': 'summarize',
+                  disabled: busy !== null || summarize.status === 'running',
+                  title: t('summarizeTitle'),
+                  onClick: () => { void startSummarizeNow() },
+                }, h(Icon, { name: 'rules', size: 13 }), t('summarizeBtn'))
+                : null,
               h('div', { className: 'dsh-rules-modetabs', role: 'group', 'aria-label': t('modeSwitchLabel') },
                 h('button', {
                   type: 'button',
@@ -1578,6 +1696,17 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'dsh-rules-docnote', role: 'note' },
               h(Icon, { name: 'lock', size: 13 }),
               h('span', null, h('strong', null, t('readOnlyTitle')), ' ', note))
+            : null,
+          summarize.status === 'running'
+            ? h('div', { className: 'dsh-rules-summarize-bar', role: 'status', 'data-summarize': 'running' },
+              h('span', { className: 'dsh-rules-summarize-spin', 'aria-hidden': true }),
+              h('span', null, fmt(t('summarizeHint'), { phase: summarize.phase })),
+              h('button', {
+                type: 'button',
+                className: 'dsh-rules-btn dsh-rules-btn--quiet dsh-rules-summarize-cancel',
+                'data-action': 'summarize-cancel',
+                onClick: () => { void cancelSummarizeNow() },
+              }, t('summarizeCancel')))
             : null,
           effectiveMode === 'edit'
             ? renderCodeView(file, lines, { chars, current, gutterDigits, offsets, bandRows })

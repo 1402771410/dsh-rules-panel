@@ -1,18 +1,18 @@
 {
-  "version": "1.4.3",
-  "tag": "v1.4.3",
+  "version": "1.5.0",
+  "tag": "v1.5.0",
   "released": "2026-12-16",
   "notes": [
-    "检查更新改为三个数据源自动回退（GitHub API → raw → jsDelivr CDN），任一可达即可用，解决 fetch failed",
-    "章节大纲改为单行显示、多余横向滑动查看",
-    "标题旁显示当前版本号，右上角按钮直接显示「已是最新版本」或「有新版本 · 更新」",
-    "修复错误信息里的 {detail} 占位符未替换问题"
+    "项目规则新增「一键总结」按钮：DSH 根据项目代码、文档与历史对话自动生成规则草稿，后台运行不受关闭窗口影响，可随时取消",
+    "总结结果作为草稿填入编辑器，用户确认后再保存，不会直接覆盖磁盘文件",
+    "沿用默认模型与既有 LLM 通道，RPC 仅 owner 可用"
   ],
   "files": [
     "client.js",
     "index.js",
     "rules.js",
     "update.js",
+    "summarize.js",
     "package.json",
     "cordis.patch.yml",
     "locale/zh.json",
@@ -23,17 +23,18 @@
     "CHANGELOG.md"
   ],
   "checksums": {
-    "client.js": "3e27416a0f33a0f893cc0e51a9c7cd51da8e724d85368b9c0f0928bcbb45371b",
-    "index.js": "78a173dde0138b62c71bf7d9a6dda732979216e4019b6171f59d1b215c3aec7e",
+    "client.js": "65aabba21bad4f32c72f6897baf944c8997d28a4f0cba5aabdf4e8b67d127a46",
+    "index.js": "8ab940d0e5edb77b02928fea2cecca23f728cc6ce4c310e474d84563e888f154",
     "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
-    "update.js": "82e5aef74b63ef8451be069f7899cddd645534f0f5c234b66cad2809cc491a33",
-    "package.json": "581d3652cc42e96141bda7c627505db05e18bc82654f9db8ff88dacb54377b3b",
+    "update.js": "996acb761968bd018905533f3bbd2348e00973ed6d3900227f1373b34aa70e8d",
+    "summarize.js": "a62719a5c60d194b15a4bf241dfede166dfde11e4ad3e4c6b101a125aa4eb387",
+    "package.json": "0364dcc50c36bc6b01a97972431f9e0e85d33798e40a9ed279d9010d8d714afb",
     "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
     "locale/zh.json": "5748117d4a07bdc1b8baca7a45245583262f1849fdb5f1e253be5c28f71d5e43",
     "locale/en.json": "3d03f83a43a47824c4f0c1d88beaa6dbb36763f059021bf6ab64bb951f602ace",
     "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
-    "README.md": "bbe375aa53602de51dae589f9879c8b0292fa00451fcb7e2600fe6b1902c6800",
+    "README.md": "87fe5501114c96a3cff480bddc6523e47306171ea75445571100bebd6cdc4b75",
     "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
-    "CHANGELOG.md": "a2ef9dc79e4513f25067c37aa1d7f65da6b61bacc05e420c2335f3ad92499db4"
+    "CHANGELOG.md": "5348d22f3168dd12e990183a7e7304ac9bbf29c1a803247424d3e611da8a0de9"
   }
 }

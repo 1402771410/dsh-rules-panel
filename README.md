@@ -142,6 +142,16 @@ pnpm add link:<上一步克隆下来的绝对路径>
 - RPC 方法 `update-check` / `update-install` 同样只接受 owner 身份（`principal.kind === 'owner'`），非 owner 得到 `rules-panel/forbidden`。
 - 发版流程：改 `package.json` 的 `version` 与 `version.json` 的 `version` / `notes` / `files` → `node tools/publish.mjs --repo=dsh-rules-panel`（自动重算 `version.json` 的 `checksums`、推送、打 `v<version>` 标签并创建 GitHub Release）。
 
+### 一键总结规则（项目范围，v1.5.0）
+
+打开一个**项目**规则文件（全局文件没有这个按钮），卡片头部点「**一键总结**」：
+
+- DSH 在后台扫描项目的 `README.md`、`package.json`、代码文件样本、现有规则文件，并读取**当前会话的历史对话**，让默认模型写一份 `AGENTS.md` 规则草稿。项目目标、技术栈、构建/测试命令、目录风格、用户在对话里反复强调的做法都会进入规则。
+- **后台运行**：任务状态存在宿主进程里，关掉规则页签/浏览器窗口都不会中断。重新打开后再次点击同一个文件可看到进度或结果。
+- **可取消**：运行中卡片顶部出现进度条与「取消总结」，点一下立即中止模型请求。
+- **只生成草稿**：结果填进编辑器，标为「未保存」，由你检查、修改后再点「保存修改」才写盘；**不会自动覆盖**已有规则。同一个文件在总结进行中不会重复发起。
+- 需要已在设置里选好默认模型；没有模型时给出提示而不是静默失败。RPC 方法 `summarize-start/status/cancel` 均为 owner-only。
+
 ### 符号快捷键（编辑态，14 个）
 
 | 按钮 | 悬停提示 | 实际插入的标记 | 作用位置（光标落点） |
@@ -207,6 +217,7 @@ dsh-rules-panel/
 ├── index.js              # 宿主入口：注册 Connection RPC /dsh-rules-panel（仅 owner 可调用）
 ├── rules.js              # 宿主侧纯逻辑：扫描加载链、读写、原子保存、并发/版本校验
 ├── update.js             # 版本检查与自更新：读取 version.json、下载、SHA-256 校验、原子写入
+├── summarize.js          # 一键总结：扫描项目文件+历史对话、调用默认模型、后台状态与取消
 ├── version.json          # 版本发布清单（version / tag / notes / files / checksums）
 ├── CHANGELOG.md          # 更新日志
 ├── client.js             # 客户端页面：React 组件 + 全部样式（自包含，无构建）
@@ -222,13 +233,15 @@ dsh-rules-panel/
 ## 开发与测试
 
 ```bash
-node test/client.test.mjs   # 12 项：页签渲染、分组折叠、符号快捷键插入语义、空格/回车、阅读折叠、创建四选项、检查更新对话框
-node test/rules.test.mjs    # 9 项：加载链、预算、原子保存、冲突与只读保护、软删除、清单字段
-node test/update.test.mjs   # 6 项：版本比较、检查更新、校验失败拒绝、原子写入、owner 权限
-node --check client.js      # 语法校验
+node test/client.test.mjs     # 14 项：页签渲染、分组折叠、符号快捷键、空格/回车、一键总结 UI、阅读折叠、创建、检查更新
+node test/rules.test.mjs      # 9 项：加载链、预算、原子保存、冲突与只读保护、软删除、清单字段
+node test/update.test.mjs     # 7 项：版本比较、多源 URL、检查更新、校验失败拒绝、原子写入、owner 权限
+node test/summarize.test.mjs  # 5 项：prompt 构建、输出清洗、后台完成、取消、失败与缺模型
+node test/version.test.mjs    # 1 项：version.json 与 package.json 一致、checksums 齐全
+node --check client.js        # 语法校验
 ```
 
-三个测试文件都用 `node:test` 自带的断言，但**请逐个文件直接 `node` 运行**：在 Windows 上用 `node --test test/` 走目录发现会碰到 EPERM（子进程权限），逐个文件跑没有这个问题。
+五个测试文件都用 `node:test` 自带的断言，但**请逐个文件直接 `node` 运行**：在 Windows 上用 `node --test test/` 走目录发现会碰到 EPERM（子进程权限），逐个文件跑没有这个问题。
 
 `test/client.test.mjs` 里带一个极小的 React 替身（`createElement` / `useState` / `useRef` / `useEffect` + 手工重渲染），所以不需要装 React、jsdom 或浏览器就能断言真实组件输出。截图生成器复用同一套替身：
 
@@ -257,6 +270,9 @@ chrome --headless=new --disable-gpu --hide-scrollbars --force-device-scale-facto
 
 ## 版本
 
+- **1.5.0**：项目规则新增「一键总结」，DSH 后台分析代码/文档/历史对话生成规则草稿，可取消，结果作为草稿待确认保存。
+- **1.4.3**：检查更新三路回退（API→raw→CDN）、章节大纲单行滚动、版本号可见与更新状态按钮。
+- **1.4.2**：修复 `fetch failed` 与 `{detail}` 占位符。
 - **1.4.1**：「回撤」按钮改名为「回车」（英文 Enter），「空格」「回车」去掉加粗统一字体；修复截图生成器的样式提取。
 - **1.4.0**：新增「空格」与「回撤」两个编辑快捷键；新增「检查更新」与基于 GitHub 仓库 `version.json` / `CHANGELOG.md` 的校验式自动更新（宿主新增 `update.js`，RPC `update-check` / `update-install`）。详见 [CHANGELOG.md](CHANGELOG.md)。
 - **1.3.0**：编辑态新增 14 个符号快捷键（中文按钮、悬停显示符号、行首替换不叠加），阅读态按标题层级折叠并提示隐藏条目数，编辑态新增章节大纲跳行。

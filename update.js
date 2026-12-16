@@ -49,6 +49,7 @@ export const ALLOWED_FILES = new Set([
   'index.js',
   'rules.js',
   'update.js',
+  'summarize.js',
   'package.json',
   'cordis.patch.yml',
   'locale/zh.json',

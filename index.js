@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CHANNEL, RuleError, createRule, deleteRule, listRules, saveRule } from './rules.js'
 import { checkForUpdate, installUpdate } from './update.js'
+import { cancelSummarize, startSummarize, summarizeStatus } from './summarize.js'
 
 export const name = 'dsh-rules-panel'
 
@@ -15,6 +16,7 @@ const UPDATE_CODES = new Set([
   'rules-panel/update-version-changed',
   'rules-panel/update-up-to-date',
   'rules-panel/update-io',
+  'rules-panel/summarize-no-model',
 ])
 
 async function readLocalVersion() {
@@ -41,12 +43,16 @@ function readPayload(payload) {
 }
 
 export function apply(ctx) {
-  const sessionDirectory = (sessionId) => {
+  const resolveSession = (sessionId) => {
     const agent = ctx.get('agents')?.get(sessionId)
     const session = agent?.session ?? ctx.get('sessions')?.get(sessionId)
     if (session === undefined || session === null) {
       throw new RuleError('rules-panel/session-not-found', '找不到当前会话，请重新打开该会话。')
     }
+    return { session, agent }
+  }
+  const sessionDirectory = (sessionId) => {
+    const { session } = resolveSession(sessionId)
     const working = ctx.get('workingDirectory')
     const projected = working?.get(session)
     const cwd = typeof projected === 'string' && projected.length > 0
@@ -68,6 +74,30 @@ export function apply(ctx) {
       signal?.throwIfAborted()
       if (method === 'version') {
         return { ok: true, value: { version: await readLocalVersion() } }
+      }
+      if (method === 'summarize-start' || method === 'summarize-status' || method === 'summarize-cancel') {
+        const request = readPayload(payload)
+        const sessionId = request.sessionId
+        const path = typeof request.path === 'string' ? request.path : ''
+        if (method === 'summarize-cancel') {
+          return { ok: true, value: { cancelled: cancelSummarize(sessionId, path) } }
+        }
+        if (method === 'summarize-status') {
+          return { ok: true, value: summarizeStatus(sessionId, path) }
+        }
+        // Only PROJECT scope may be summarized.
+        if (request.scope !== 'project') {
+          return failure('rules-panel/bad-request', '一键总结仅对项目规则生效。')
+        }
+        const { session } = resolveSession(sessionId)
+        const cwd = sessionDirectory(sessionId)
+        try {
+          const value = startSummarize(ctx, { sessionId, path, session, cwd })
+          return { ok: true, value }
+        } catch (error) {
+          if (error instanceof RuleError && UPDATE_CODES.has(error.code)) return failure(error.code, error.message)
+          throw error
+        }
       }
       if (method === 'update-check' || method === 'update-install') {
         const current = await readLocalVersion()

@@ -14,6 +14,11 @@ const tick = () => new Promise(resolve => setImmediate(resolve))
 function loadPlugin(react) {
   let registration
   const dictionaries = new Map()
+  // Manual interval pump so summarize polling can be driven deterministically.
+  const intervals = new Map()
+  let intervalId = 0
+  const fakeSetInterval = (fn) => { const id = ++intervalId; intervals.set(id, fn); return id }
+  const fakeClearInterval = (id) => { if (id !== null && id !== undefined) intervals.delete(id) }
   const sandbox = {
     window: {
       __ModuleLoader__: { load(value) { registration = value } },
@@ -24,8 +29,11 @@ function loadPlugin(react) {
     console,
     setTimeout,
     clearTimeout,
+    setInterval: fakeSetInterval,
+    clearInterval: fakeClearInterval,
     AbortController,
   }
+  sandbox.__fireIntervals = () => { for (const fn of [...intervals.values()]) fn() }
   vm.runInNewContext(source, sandbox, { filename: 'client.js' })
   assert.equal(registration.id, '@local/dsh-rules-panel')
   const plugin = registration.factory(name => {
@@ -63,7 +71,7 @@ function loadPlugin(react) {
     get() { return undefined },
   }
   plugin.apply(ctx)
-  return { plugin, ctx, dictionaries, entry: registration.entry }
+  return { plugin, ctx, dictionaries, entry: registration.entry, fireIntervals: sandbox.__fireIntervals }
 }
 
 /** A small hook runtime for the pure RulesPanel function. */
@@ -195,7 +203,7 @@ function connectPanel(harness, loaded, rpc) {
     if (method === 'version') {
       // Probe whether the caller intends to handle it by checking for a custom rpc.
       // Tests that mock update-check also need a version; give them a stable one.
-      return { version: '1.4.2' }
+      return { version: '1.5.0' }
     }
     return rpc(method, payload)
   }
@@ -518,10 +526,54 @@ test('version badge is always shown and mount auto-check marks the button up-to-
   harness.call(Component, props)
   const badge = harness.find(n => n.props.className === 'dsh-rules-version')
   assert.equal(badge.length, 1)
-  assert.equal(badge[0].children[0], 'v1.4.2', 'baked-in version shows before any RPC')
+  assert.equal(badge[0].children[0], 'v1.5.0', 'baked-in version shows before any RPC')
   const button = harness.find(n => n.props['data-action'] === 'update-check')[0]
   assert.equal(button.props['data-update-state'], 'latest')
   assert.deepEqual(button.children.filter(c => typeof c === 'string'), ['已是最新版本'])
+})
+
+test('one-click summarize is project-only, shows progress and fills the draft with the generated content', async () => {
+  const catalog = sampleCatalog()
+  const calls = []
+  let phase = 0
+  const rpc = async (method, payload) => {
+    calls.push({ method, payload })
+    if (method === 'list') return catalog
+    if (method === 'summarize-start') return { status: 'running', phase: '正在生成…', alreadyRunning: false }
+    if (method === 'summarize-status') {
+      phase += 1
+      return phase < 2
+        ? { status: 'running', phase: '正在生成…' }
+        : { status: 'completed', content: '# 已生成\n\n- 自动规则' }
+    }
+    return null
+  }
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, rpc)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  // The global file has no summarize button; switch to the project file.
+  const summarizeBtns = () => harness.find(n => n.props['data-action'] === 'summarize')
+  assert.equal(summarizeBtns().length, 0, 'global file must not offer summarization')
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
+  harness.call(Component, props)
+  assert.equal(summarizeBtns().length, 1, 'project file offers one-click summarize')
+  harness.click(summarizeBtns()[0])
+  harness.call(Component, props)
+  assert.equal(calls.at(-1).method, 'summarize-start')
+  assert.equal(calls.at(-1).payload.scope, 'project')
+  assert.equal(harness.find(n => n.props['data-summarize'] === 'running').length, 1, 'progress bar shows')
+  // Drive the poll through the manual interval pump.
+  for (let i = 0; i < 4; i += 1) {
+    loaded.fireIntervals()
+    await tick()
+    harness.call(Component, props)
+  }
+  const area = harness.find(n => n.type === 'textarea')[0]
+  if (area) assert.match(area.props.value, /自动规则/, 'generated content lands in the draft')
+  assert.ok(calls.some(c => c.method === 'summarize-status'))
 })
 
 test('check-update button shows the dialog, lists release notes and installs the offered version once', async () => {
