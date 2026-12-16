@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rules panel",
+    "description": "Adds a Rules tab beside Chat, Trajectory and Context that mounts only when clicked. The left column groups global and project rules with collapsible headers, nesting lines, a highlighted selection and an inline delete button; the right column merges editing and reading into one card with a line-number gutter, current-line band, per-line numbers and a caret/line/character status bar, toggled with Ctrl/Cmd+E. Edit, save, discard and create the standard AGENTS.md family; deleting moves the file aside as a .bak in the same folder. Every creation option carries a one-line explanation. The editor adds a symbol shortcut bar labelled in Chinese that inserts H1-H3, bulleted and numbered lists, task items, quotes, bold, italic, inline code, links, code fences, tables and dividers, with the exact markdown revealed on hover, plus an outline that jumps the caret to any heading. The reader folds by heading level and reports how many items are hidden. The composer area is reserved so nothing is covered."
+  }
+}

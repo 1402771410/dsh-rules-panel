@@ -1,0 +1,485 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import vm from 'node:vm'
+
+const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+const tick = () => new Promise(resolve => setImmediate(resolve))
+
+/**
+ * Load the actual browser bundle with a minimal Cordis/React host double.
+ * The hook runtime below tracks effects and supports deterministic rerenders;
+ * these tests cover behavior, not layout. Real painting is checked in the app.
+ */
+function loadPlugin(react) {
+  let registration
+  const dictionaries = new Map()
+  const sandbox = {
+    window: {
+      __ModuleLoader__: { load(value) { registration = value } },
+      addEventListener() {},
+      removeEventListener() {},
+      confirm: () => true,
+    },
+    console,
+    setTimeout,
+    clearTimeout,
+    AbortController,
+  }
+  vm.runInNewContext(source, sandbox, { filename: 'client.js' })
+  assert.equal(registration.id, '@local/dsh-rules-panel')
+  const plugin = registration.factory(name => {
+    assert.equal(name, 'react')
+    return react
+  })
+  const ctx = {
+    effect(setup) {
+      const cleanup = setup()
+      return cleanup
+    },
+    locale: {
+      register(ns, dicts) {
+        for (const [locale, dict] of Object.entries(dicts)) dictionaries.set(`${ns}:${locale}`, dict)
+        return () => { for (const locale of Object.keys(dicts)) dictionaries.delete(`${ns}:${locale}`) }
+      },
+      // Same contract as the real bound translator: registered dictionaries only.
+      bind(ns) {
+        return (key) => {
+          const dict = dictionaries.get(`${ns}:zh`) ?? {}
+          return dict[key] ?? key
+        }
+      },
+    },
+    slots: {
+      inject(name, callback) {
+        assert.equal(name, 'conversation.view')
+        return callback()
+      },
+      register(options, Component) {
+        registration.entry = { name: options.name, id: options.id, order: options.order, options, Component }
+        return () => {}
+      },
+    },
+    get() { return undefined },
+  }
+  plugin.apply(ctx)
+  return { plugin, ctx, dictionaries, entry: registration.entry }
+}
+
+/** A small hook runtime for the pure RulesPanel function. */
+function createHarness() {
+  let cursor = 0
+  const states = []
+  const refs = []
+  let mountedEffects = new Map()
+  const React = {
+    Fragment: Symbol.for('fragment'),
+    createElement(type, props, ...children) {
+      return { type, props: props ?? {}, children: children.flat(Infinity).filter(child => child !== null && child !== false && child !== undefined) }
+    },
+    useState(initial) {
+      const i = cursor++
+      if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial
+      return [states[i], (next) => { states[i] = typeof next === 'function' ? next(states[i]) : next }]
+    },
+    useRef(initial) {
+      const i = cursor++
+      if (!(i in refs)) refs[i] = { current: initial }
+      return refs[i]
+    },
+    useEffect(fn, deps) {
+      pendingEffects.push({ index: cursor++, fn, deps })
+    },
+  }
+  let pendingEffects = []
+  let tree
+  function call(Component, props) {
+    cursor = 0
+    pendingEffects = []
+    tree = Component(props)
+    const next = new Map()
+    for (const effect of pendingEffects) {
+      const previous = mountedEffects.get(effect.index)
+      const same = previous && previous.deps && effect.deps && previous.deps.length === effect.deps.length
+        && effect.deps.every((value, i) => Object.is(value, previous.deps[i]))
+      if (same) {
+        next.set(effect.index, previous)
+        continue
+      }
+      if (typeof previous?.cleanup === 'function') previous.cleanup()
+      next.set(effect.index, { deps: effect.deps, cleanup: effect.fn() })
+    }
+    for (const [index, previous] of mountedEffects) {
+      if (!next.has(index) && typeof previous.cleanup === 'function') previous.cleanup()
+    }
+    mountedEffects = next
+    return tree
+  }
+  function walk(visit, node = tree) {
+    if (node == null || typeof node !== 'object') return
+    visit(node)
+    if (Array.isArray(node.children)) for (const child of node.children) walk(visit, child)
+  }
+  return {
+    React,
+    call,
+    states,
+    find: predicate => {
+      const found = []
+      walk(node => { if (predicate(node)) found.push(node) })
+      return found
+    },
+    click(node, event = {}) {
+      return node.props.onClick?.({ stopPropagation() {}, preventDefault() {}, ...event })
+    },
+    text() {
+      const flatten = value => typeof value === 'string' ? value
+        : value == null || typeof value === 'boolean' ? ''
+          : Array.isArray(value) ? value.map(flatten).join(' ')
+            : flatten(value.children ?? [])
+      return flatten(tree)
+    },
+  }
+}
+
+test('apply binds the translator used by the native view label', () => {
+  const react = { createElement: () => null, useEffect() {}, useRef() {}, useState() {} }
+  const loaded = loadPlugin(react)
+  assert.equal(loaded.entry.name, 'conversation.view')
+  assert.equal(loaded.entry.id, 'dsh-rules-panel')
+  assert.equal(loaded.entry.order, 25)
+  assert.equal(typeof loaded.entry.options.label, 'function')
+  // Regression: the thunk once captured an undefined `t`, crashing every view tab render.
+  assert.equal(loaded.entry.options.label(), '规则')
+  assert.equal(loaded.dictionaries.get('dshRulesPanel:en').viewRules, 'Rules')
+  assert.equal(loaded.entry.options.locale, 'dshRulesPanel')
+  assert.equal(typeof loaded.entry.options.inject().rpc, 'function')
+})
+
+test('both locale dictionaries provide the same complete set of keys', () => {
+  const loaded = loadPlugin({ createElement: () => null, useEffect() {}, useRef() {}, useState() {} })
+  const zh = loaded.dictionaries.get('dshRulesPanel:zh')
+  const en = loaded.dictionaries.get('dshRulesPanel:en')
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
+  for (const value of Object.values(en)) assert.equal(typeof value, 'string')
+})
+
+const reading = '# 全局规则\n\n这是 **重点** 和 `code`。\n\n- [ ] 待办\n- [x] 已办\n\n| 项 | 值 |\n| --- | --- |\n| 范围 | 全局 |\n\n<script>alert(1)</script>\n\n[bad](javascript:alert1)'
+
+function sampleCatalog() {
+  return {
+    session: { cwd: 'C:\\work\\alpha', projectRoot: 'C:\\work\\alpha', projectRootMarked: true },
+    budget: { maxBytes: 65536, maxSourceBytes: 1048576, names: { base: ['AGENTS.md', 'CLAUDE.md'], local: ['AGENTS.local.md', 'CLAUDE.local.md'] } },
+    global: {
+      files: [{ scope: 'global', path: 'C:\\home\\.dsh\\AGENTS.md', label: '~/.dsh/AGENTS.md', name: 'AGENTS.md', content: reading, revision: 'a'.repeat(64), size: 120, mtimeMs: 1, readOnly: false, eol: '\n' }],
+      creatable: [{ path: 'C:\\home\\.agents\\AGENTS.md', label: '~/.agents/AGENTS.md', name: 'AGENTS.md' }],
+    },
+    project: {
+      files: [{ scope: 'project', path: 'C:\\work\\alpha\\CLAUDE.md', label: 'CLAUDE.md', name: 'CLAUDE.md', content: '', revision: 'b'.repeat(64), size: 0, mtimeMs: 1, readOnly: false, eol: '\n' }],
+      creatable: [{ path: 'C:\\work\\alpha\\AGENTS.md', label: 'AGENTS.md', name: 'AGENTS.md' }],
+    },
+  }
+}
+
+function connectPanel(harness, loaded, rpc) {
+  const Component = loaded.entry.Component
+  assert.equal(typeof Component, 'function')
+  const t = key => {
+    const value = loaded.dictionaries.get('dshRulesPanel:zh')?.[key]
+    if (value === undefined) throw new Error('missing zh copy: ' + key)
+    return value
+  }
+  return { loaded, t, Component, props: { sessionId: 'session-test', rpc, t } }
+}
+
+test('Rules workspace: grouped sidebar, mode switch, live counters; save persists the active draft', async () => {
+  let catalog = sampleCatalog()
+  const calls = []
+  const rpc = async (method, payload) => {
+    calls.push({ method, payload })
+    if (method === 'list') return catalog
+    if (method === 'save') {
+      catalog = structuredClone(catalog)
+      const file = catalog[payload.scope].files.find(item => item.path === payload.path)
+      file.content = payload.content
+      file.revision = 'c'.repeat(64)
+      return { catalog, focusPath: file.path }
+    }
+    throw new Error('unexpected rpc ' + method)
+  }
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const panel = connectPanel(harness, loaded, rpc)
+  const { Component } = panel
+  harness.call(Component, panel.props)
+  await tick()
+  harness.call(Component, panel.props)
+  assert.equal(calls.length, 1, 'mounting the view starts one list request')
+  assert.equal(harness.find(n => n.type === 'aside' && n.props.className === 'dsh-rules-sidebar').length, 1)
+  assert.equal(harness.find(n => n.type === 'main').length, 1)
+  assert.equal(harness.find(n => n.props['data-conversation-composer-overlay'] === '').length, 1)
+  // Two scope groups, one head each, and one nesting line per scope.
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-group').length, 2)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-group-head').length, 2)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-filelist').length, 2)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file').length, 2)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file' && n.props['data-active'] === 'true').length, 1)
+  // The selection is mirrored on the row wrapper that owns the delete button.
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file-row' && n.props['data-active'] === 'true').length, 1)
+  // Right side is one merged card: identity, mode tabs, numbered gutter, textarea, status bar.
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-doc').length, 1)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-doc')[0].props['data-mode'], 'edit')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-modetab').length, 2)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-doc-title')[0].children[0], 'AGENTS.md')
+  assert.equal(harness.find(n => n.type === 'textarea').length, 1)
+  const gutterRows = harness.find(n => n.props.className === 'dsh-rules-gutter-row')
+  assert.equal(gutterRows.length, reading.split('\n').length, 'one gutter row per physical line')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-gutter-row' && n.props['data-active'] === 'true').length, 1)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-lineband').length, 1)
+  assert.match(harness.text(), /共 \d+ 行/)
+  assert.match(harness.text(), /已保存/)
+  // Read mode typesets the same source; raw HTML and unsafe links are never executed.
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-modetab')[1])
+  harness.call(Component, panel.props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-doc')[0].props['data-mode'], 'read')
+  assert.equal(harness.find(n => n.type === 'textarea').length, 0)
+  assert.equal(harness.find(n => n.type === 'article').length, 1)
+  assert.equal(harness.find(n => n.type === 'table').length, 1)
+  assert.equal(harness.find(n => n.type === 'h1').length, 1)
+  assert.equal(harness.find(n => n.props.type === 'checkbox').length, 2)
+  assert.equal(harness.find(n => n.props.href === 'javascript:alert1').length, 0)
+  assert.match(harness.text(), /<script>alert\(1\)<\/script>/)
+  // Left menu switches the selected document; the right card follows.
+  const projectFile = harness.find(n => n.props.className === 'dsh-rules-file')[1]
+  harness.click(projectFile)
+  harness.call(Component, panel.props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-doc-title')[0].children[0], 'CLAUDE.md')
+  assert.equal(harness.find(n => n.props['aria-current'] === 'page').length, 1)
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-modetab')[0])
+  harness.call(Component, panel.props)
+  assert.equal(harness.find(n => n.type === 'textarea')[0].props.value, '')
+  // Typing updates the counters at once and marks the draft unsaved.
+  harness.find(n => n.type === 'textarea')[0].props.onChange({ target: { value: '# 项目约定\n\n仅在此项目生效。' } })
+  harness.call(Component, panel.props)
+  assert.match(harness.text(), /未保存/)
+  assert.match(harness.text(), /共 3 行/)
+  assert.match(harness.text(), /16 字符/)
+  assert.equal(catalog.project.files[0].content, '', 'the source on disk stays untouched until Save')
+  // The reader renders the draft, not the stored file.
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-modetab')[1])
+  harness.call(Component, panel.props)
+  assert.match(harness.text(), /项目约定/)
+  // Click Save: the active file's complete draft + base revision is sent once.
+  const saveButton = harness.find(n => n.type === 'button' && n.children.includes('保存修改'))[0]
+  assert.ok(saveButton)
+  harness.click(saveButton)
+  for (let round = 0; round < 6; round += 1) {
+    await tick()
+    harness.call(Component, panel.props)
+  }
+  assert.equal(calls.at(-1).method, 'save')
+  assert.equal(JSON.stringify(calls.at(-1).payload), JSON.stringify({ sessionId: 'session-test', scope: 'project', path: 'C:\\work\\alpha\\CLAUDE.md', content: '# 项目约定\n\n仅在此项目生效。', revision: 'b'.repeat(64) }))
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-doc-title')[0].children[0], 'CLAUDE.md')
+  assert.match(harness.text(), /已保存到磁盘/)
+  assert.match(harness.text(), /项目约定/)
+})
+
+test('scope groups collapse and expand without losing the selected document', async () => {
+  let catalog = sampleCatalog()
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  const toggle = () => harness.find(n => n.props.className === 'dsh-rules-group-toggle')
+  assert.equal(toggle().length, 2)
+  assert.equal(toggle()[1].props['aria-expanded'], 'true')
+  harness.click(toggle()[1])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-group')[1].props['data-collapsed'], 'true')
+  assert.equal(toggle()[1].props['aria-expanded'], 'false')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-group-body').length, 1, 'the collapsed group renders no body')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file').length, 1)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file' && n.props['data-active'] === 'true').length, 1)
+  harness.click(toggle()[1])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file').length, 2)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-group')[1].props['data-collapsed'], 'false')
+})
+
+test('delete asks for confirmation, then sends the file revision to the host', async () => {
+  let catalog = sampleCatalog()
+  const calls = []
+  const rpc = async (method, payload) => {
+    calls.push({ method, payload })
+    if (method === 'list') return catalog
+    if (method === 'delete') {
+      catalog = structuredClone(catalog)
+      catalog.global.files = catalog.global.files.filter(item => item.path !== payload.path)
+      return { catalog, backup: payload.path + '.deleted-20260101T000000Z-abcdef.bak' }
+    }
+    throw new Error('unexpected rpc ' + method)
+  }
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, rpc)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  const delButtons = harness.find(n => n.props.className === 'dsh-rules-file-del')
+  assert.equal(delButtons.length, 2, 'every writable row exposes a delete button')
+  assert.equal(delButtons[0].props['aria-label'], '删除 AGENTS.md')
+  harness.click(delButtons[0])
+  harness.call(Component, props)
+  assert.equal(calls.filter(call => call.method === 'delete').length, 0, 'nothing is removed before confirmation')
+  assert.equal(harness.find(n => n.props.role === 'alertdialog').length, 1)
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-dialog-actions')[0].children[0])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.role === 'alertdialog').length, 0, 'dismissing keeps the file')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file-del').length, 2)
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-file-del')[0])
+  harness.call(Component, props)
+  harness.click(harness.find(n => (n.props.className ?? '').includes('dsh-rules-btn--danger'))[0])
+  for (let round = 0; round < 6; round += 1) {
+    await tick()
+    harness.call(Component, props)
+  }
+  assert.equal(calls.at(-1).method, 'delete')
+  assert.equal(JSON.stringify(calls.at(-1).payload), JSON.stringify({ sessionId: 'session-test', scope: 'global', path: 'C:\\home\\.dsh\\AGENTS.md', revision: 'a'.repeat(64) }))
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-file').length, 1)
+  assert.match(harness.text(), /\.deleted-20260101T000000Z-abcdef\.bak/)
+})
+
+test('empty catalog leads with creation; creation form targets the selected standard candidate', async () => {
+  let catalog = {
+    session: { cwd: 'C:\\work\\empty', projectRoot: 'C:\\work\\empty', projectRootMarked: false },
+    budget: { maxBytes: 65536, maxSourceBytes: 1048576, names: { base: ['AGENTS.md', 'CLAUDE.md'], local: ['AGENTS.local.md', 'CLAUDE.local.md'] } },
+    global: { files: [], creatable: [{ path: 'C:\\home\\.dsh\\AGENTS.md', label: '~/.dsh/AGENTS.md', name: 'AGENTS.md' }] },
+    project: { files: [], creatable: [{ path: 'C:\\work\\empty\\AGENTS.md', label: 'AGENTS.md', name: 'AGENTS.md' }, { path: 'C:\\work\\empty\\CLAUDE.md', label: 'CLAUDE.md', name: 'CLAUDE.md' }] },
+  }
+  const calls = []
+  const rpc = async (method, payload) => {
+    calls.push({ method, payload })
+    if (method === 'list') return catalog
+    if (method === 'create') {
+      catalog = sampleCatalog()
+      return { catalog, focusPath: payload.path }
+    }
+    throw new Error('unexpected ' + method)
+  }
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, rpc)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  assert.match(harness.text(), /本项目还没有规则文件/)
+  const startButton = harness.find(n => n.props.className === 'dsh-rules-blank-actions')[0].children[0]
+  harness.click(startButton)
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-createcard').length, 1)
+  assert.equal(harness.find(n => n.type === 'fieldset')[0].children.filter(n => n.type === 'label').length, 2)
+  const form = harness.find(n => n.type === 'form')[0]
+  form.props.onSubmit({ preventDefault() {} })
+  for (let round = 0; round < 6; round += 1) {
+    await tick()
+    harness.call(Component, props)
+  }
+  assert.equal(calls.at(-1).method, 'create')
+  assert.equal(JSON.stringify(calls.at(-1).payload), JSON.stringify({ sessionId: 'session-test', scope: 'project', path: 'C:\\work\\empty\\AGENTS.md' }))
+})
+
+test('symbol shortcuts carry Chinese labels and reveal the markdown on hover', async () => {
+  const catalog = sampleCatalog()
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  const toolbar = harness.find(n => n.props.className === 'dsh-rules-quickbar')
+  assert.equal(toolbar.length, 1)
+  assert.equal(toolbar[0].props.role, 'toolbar')
+  const chips = harness.find(n => typeof n.props['data-chip'] === 'string')
+  assert.deepEqual(chips.map(n => n.props['data-chip']), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'todo', 'quote', 'bold', 'italic', 'inlinecode', 'link', 'fence', 'table', 'divider'])
+  assert.deepEqual(chips.map(n => n.children[0]), ['一级标题', '二级标题', '三级标题', '无序列表', '有序列表', '待办清单', '引用', '加粗', '斜体', '行内代码', '链接', '代码块', '表格', '分隔线'])
+  assert.equal(chips[0].props.title, '一级标题 · 插入 # 标题')
+  assert.equal(chips[5].props.title, '待办清单 · 插入 - [ ] 待办')
+  assert.ok(chips.every(n => typeof n.props.title === 'string' && n.props.title.includes('插入')), 'hover reveals the mark')
+  assert.ok(chips.every(n => typeof n.props['data-symbol'] === 'string' && n.props['data-symbol'].length > 0))
+  const area = () => harness.find(n => n.type === 'textarea')[0].props.value
+  const click = id => {
+    harness.click(harness.find(n => n.props['data-chip'] === id)[0])
+    harness.call(Component, props)
+  }
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
+  harness.call(Component, props)
+  assert.equal(area(), '', 'the project file starts empty')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quick-empty').length, 1, 'the outline says there are no headings yet')
+  click('h2')
+  assert.equal(area(), '## ')
+  click('h1')
+  assert.equal(area(), '# ', 'another heading level replaces the old mark')
+  click('todo')
+  assert.equal(area(), '- [ ] ')
+  click('bullet')
+  assert.equal(area(), '- ')
+  click('ordered')
+  assert.equal(area(), '1. ')
+  click('quote')
+  assert.equal(area(), '> ')
+  click('bold')
+  assert.equal(area(), '> ****', 'inline markers leave the caret between them')
+  click('fence')
+  assert.match(area(), /```\n\n```$/)
+  click('divider')
+  assert.match(area(), /---$/)
+  assert.match(harness.text(), /未保存/)
+})
+
+test('read mode folds sections and keeps the original heading levels', async () => {
+  const catalog = sampleCatalog()
+  catalog.global.files[0].content = '# 全局规则\n\n- 甲\n- 乙\n\n## 文件约定\n\n- 丙\n\n### 细节\n\n- 丁\n'
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 1, 'the editor offers quick commands')
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-modetab')[1])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 0, 'the reader has no quick commands')
+  const folds = () => harness.find(n => n.props.className === 'dsh-rules-fold')
+  assert.equal(folds().length, 3)
+  assert.deepEqual(folds().map(n => n.props['data-level']), ['1', '2', '3'])
+  assert.equal(harness.find(n => n.type === 'h1').length, 1)
+  assert.equal(folds()[0].props['data-collapsed'], 'false')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-fold-body').length, 3)
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-fold-toggle')[0])
+  harness.call(Component, props)
+  assert.equal(folds()[0].props['data-collapsed'], 'true')
+  assert.match(harness.text(), /已折叠 \d+ 项/)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-fold-body').length, 0, 'a collapsed section renders no body')
+  assert.equal(harness.find(n => n.type === 'h2' && n.props.className !== 'dsh-rules-title').length, 0, 'collapsing hides the nested heading too')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-fold-toggle')[0].props['aria-expanded'], 'false')
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-fold-toggle')[0])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-fold-body').length, 3)
+  assert.equal(harness.find(n => n.type === 'h2' && n.props.className !== 'dsh-rules-title').length, 1)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-fold-toggle')[0].props['aria-expanded'], 'true')
+})
+
+
+test('client source is a native view with no composer dock and uses only theme-token colors', async () => {
+  assert.match(source, /ctx\.slots\.inject\('conversation\.view', \(\) => ctx\.slots\.register\(\{/)
+  assert.match(source, /order: 25/)
+  assert.match(source, /'data-conversation-composer-overlay': ''/)
+  assert.doesNotMatch(source, /ctx\.slots\.(register|inject)\('conversation\.input\.dock'/)
+  const css = source.match(/const CSS = `([\s\S]*?)`\r?\n/)?.[1] ?? ''
+  assert.ok(css.length > 5000)
+  assert.equal(/#[0-9a-fA-F]{3,8}\b|\brgba?\(/.test(css), false, 'no literal brand/background colors; inherit --dsw-alias tokens')
+  assert.match(css, /padding-bottom:\s*calc\(var\(--dsh-composer-height/)
+  assert.match(css, /@container rules-frame/)
+})

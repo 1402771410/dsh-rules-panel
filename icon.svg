@@ -1,0 +1,11 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="rules-panel-page" x1="10" y1="6" x2="27" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#75A9F4"/>
+      <stop offset="1" stop-color="#4A7DE0"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 6.5H21.5L27 12V25.5C27 28.2614 24.7614 30.5 22 30.5H10C8.89543 30.5 8 29.6046 8 28.5V8.5C8 7.39543 8.89543 6.5 10 6.5Z" fill="url(#rules-panel-page)"/>
+  <path d="M21 7V12H26" fill="none" stroke="#D9E8FF" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M12 15H23M12 19H21M12 23H18" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+</svg>

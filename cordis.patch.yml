@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-rules-panel
+      name: '@local/dsh-rules-panel'
