@@ -65,7 +65,7 @@ DSH（DeepSeek Harness）会话视图里的原生「规则」页签，注册在 
 ### 1. 取得源码
 
 ```bash
-git clone https://github.com/OWNER/dsh-rules-panel.git
+git clone https://github.com/1402771410/dsh-rules-panel.git
 cd dsh-rules-panel
 ```
 

@@ -18,11 +18,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/OWNER/dsh-rules-panel.git"
+    "url": "git+https://github.com/1402771410/dsh-rules-panel.git"
   },
-  "homepage": "https://github.com/OWNER/dsh-rules-panel#readme",
+  "homepage": "https://github.com/1402771410/dsh-rules-panel#readme",
   "bugs": {
-    "url": "https://github.com/OWNER/dsh-rules-panel/issues"
+    "url": "https://github.com/1402771410/dsh-rules-panel/issues"
   },
   "engines": {
     "node": ">=18",

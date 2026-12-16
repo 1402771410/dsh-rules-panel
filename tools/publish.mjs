@@ -92,17 +92,29 @@ for (const f of listing) {
   console.log('blob ' + f.path)
 }
 
+let parentSha = null
+try {
+  const ref = await call('GET', '/repos/' + OWNER + '/' + REPO + '/git/ref/heads/main')
+  parentSha = ref?.object?.sha || null
+  console.log('existing ref: ' + parentSha)
+} catch (err) {
+  if (err.status !== 404 && err.status !== 409) throw err
+  console.log('no existing ref (fresh repo)')
+}
+
 const tree = await call('POST', '/repos/' + OWNER + '/' + REPO + '/git/trees', { tree: blobs })
 const commit = await call('POST', '/repos/' + OWNER + '/' + REPO + '/git/commits', {
-  message: 'dsh-rules-panel 1.3.0: rules tab with markdown symbol bar, section folding and outline jump',
+  message: parentSha
+    ? 'chore: point package metadata and clone URL at 1402771410/dsh-rules-panel; fix publish tree paths'
+    : 'dsh-rules-panel 1.3.0: rules tab with markdown symbol bar, section folding and outline jump',
   tree: tree.sha,
-  parents: [],
+  parents: parentSha ? [parentSha] : [],
 })
 try {
   await call('POST', '/repos/' + OWNER + '/' + REPO + '/git/refs', { ref: 'refs/heads/main', sha: commit.sha })
 } catch (err) {
   if (err.status !== 422) throw err
-  await call('PATCH', '/repos/' + OWNER + '/' + REPO + '/git/refs/heads/main', { sha: commit.sha, force: true })
+  await call('PATCH', '/repos/' + OWNER + '/' + REPO + '/git/refs/heads/main', { sha: commit.sha, force: parentSha ? false : true })
 }
 console.log('pushed commit ' + commit.sha)
 console.log('https://github.com/' + OWNER + '/' + REPO)
