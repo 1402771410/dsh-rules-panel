@@ -98,6 +98,14 @@ if (versionInfo !== null && Array.isArray(versionInfo.files)) {
     process.exit(3)
   }
   versionInfo.tag = 'v' + versionInfo.version
+  // Keep the client's baked-in version badge in sync before hashing client.js.
+  const clientPath = join(ROOT, 'client.js')
+  const clientSource = readFileSync(clientPath, 'utf8')
+  const baked = clientSource.replace(/const BUILTIN_VERSION = '[^']*'/, "const BUILTIN_VERSION = '" + versionInfo.version + "'")
+  if (baked !== clientSource) {
+    writeFileSync(clientPath, baked, 'utf8')
+    console.log('client.js BUILTIN_VERSION set to ' + versionInfo.version)
+  }
   versionInfo.checksums = {}
   for (const file of versionInfo.files) {
     const abs = join(ROOT, file)

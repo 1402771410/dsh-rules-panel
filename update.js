@@ -18,8 +18,24 @@ import { RuleError } from './rules.js'
 
 export const REPO = '1402771410/dsh-rules-panel'
 export const BRANCH = 'main'
-export const RAW_BASE = 'https://raw.githubusercontent.com/' + REPO
 export const RELEASE_PAGE = 'https://github.com/' + REPO + '/releases'
+
+/**
+ * Different networks block different GitHub hosts. Try several public mirrors
+ * in order; the first that returns bytes wins. Tests can key their fake fetch
+ * on any of these URLs via `sourceUrls`.
+ */
+export function sourceUrls(path, ref) {
+  return [
+    'https://raw.githubusercontent.com/' + REPO + '/' + ref + '/' + path,
+    'https://cdn.jsdelivr.net/gh/' + REPO + '@' + ref + '/' + path,
+    'https://api.github.com/repos/' + REPO + '/contents/' + path + '?ref=' + encodeURIComponent(ref),
+  ]
+}
+/** Kept for backward compatibility with early tests. */
+export function contentUrl(path, ref) {
+  return sourceUrls(path, ref)[2]
+}
 export const VERSION_FILE = 'version.json'
 export const CHECKSUM_FILE = 'CHANGELOG.md'
 
@@ -65,21 +81,47 @@ export function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex')
 }
 
-function rawUrl(ref, path) {
-  return RAW_BASE + '/' + ref + '/' + path
+/**
+ * Fetch one URL, returning { ok, response } instead of throwing so the caller
+ * can fall through to the next mirror.
+ */
+async function tryFetch(fetchImpl, url) {
+  try {
+    const response = await fetchImpl(url, { cache: 'no-store', headers: { 'User-Agent': 'dsh-rules-panel-update' } })
+    return { ok: Boolean(response && response.ok), response }
+  } catch {
+    return { ok: false, response: null }
+  }
 }
 
-async function fetchOrThrow(fetchImpl, url, kind) {
-  let response
-  try {
-    response = await fetchImpl(url, { cache: 'no-store', headers: { 'User-Agent': 'dsh-rules-panel-update' } })
-  } catch (error) {
-    throw new RuleError('rules-panel/update-network', kind + '失败：' + (error instanceof Error ? error.message : String(error)))
+/**
+ * Read one repository file's bytes at a ref, trying raw → jsDelivr → Contents API.
+ * The Contents API response is base64; the other two are plain text.
+ */
+async function readRemoteFile(fetchImpl, path, ref) {
+  const urls = sourceUrls(path, ref)
+  const failures = []
+  for (let index = 0; index < urls.length; index += 1) {
+    const url = urls[index]
+    const { ok, response } = await tryFetch(fetchImpl, url)
+    if (!ok) {
+      failures.push(url.split('/')[2])
+      continue
+    }
+    try {
+      if (index === 2) {
+        // GitHub Contents API: { content: "<base64>", encoding: "base64" }
+        const data = await response.json()
+        if (!data || typeof data.content !== 'string' || data.encoding !== 'base64') throw new Error('bad API payload')
+        return Buffer.from(data.content.replace(/\s+/g, ''), 'base64')
+      }
+      // raw / jsDelivr: plain UTF-8 text
+      return Buffer.from(await response.text(), 'utf8')
+    } catch {
+      failures.push(url.split('/')[2] + '(invalid)')
+    }
   }
-  if (!response || !response.ok) {
-    throw new RuleError('rules-panel/update-network', kind + '失败：' + url + ' 返回 ' + (response ? response.status : '无响应'))
-  }
-  return response
+  throw new RuleError('rules-panel/update-network', '读取 ' + path + ' 失败，已尝试：' + failures.join('、'))
 }
 
 /** Validate the repository's version metadata; throws update-invalid on anything unexpected. */
@@ -104,16 +146,15 @@ export function normalizeInfo(raw) {
  * Read version.json from the repository and compare it with the local version.
  * Network and parsing failures surface as RuleError with stable codes.
  */
-export async function checkForUpdate({ current, fetchImpl = fetch, rawBase = RAW_BASE } = {}) {
+export async function checkForUpdate({ current, fetchImpl = fetch } = {}) {
   if (typeof current !== 'string' || parseVersion(current) === null) throw new RuleError('rules-panel/update-invalid', '本机版本号无效。')
-  const response = await fetchOrThrow(fetchImpl, rawBase + '/' + BRANCH + '/' + VERSION_FILE, '检查更新')
-  let raw
+  let info
   try {
-    raw = JSON.parse(await response.text())
-  } catch {
+    info = normalizeInfo(JSON.parse((await readRemoteFile(fetchImpl, VERSION_FILE, BRANCH)).toString('utf8')))
+  } catch (error) {
+    if (error instanceof RuleError) throw error
     throw new RuleError('rules-panel/update-invalid', 'version.json 不是有效的 JSON。')
   }
-  const info = normalizeInfo(raw)
   return {
     current,
     latest: info.version,
@@ -146,13 +187,12 @@ async function atomicWrite(path, buffer, mode) {
  * expectedVersion must equal the newest version the caller was shown, so a
  * release pushed between "check" and "install" cannot be applied silently.
  */
-export async function installUpdate({ expectedVersion, baseDir, fetchImpl = fetch, rawBase = RAW_BASE }) {
+export async function installUpdate({ expectedVersion, baseDir, fetchImpl = fetch }) {
   if (parseVersion(expectedVersion) === null) throw new RuleError('rules-panel/bad-request', '缺少要安装的版本号。')
   const current = JSON.parse(await readFile(join(baseDir, 'package.json'), 'utf8')).version
-  const response = await fetchOrThrow(fetchImpl, rawBase + '/' + BRANCH + '/' + VERSION_FILE, '检查更新')
   let info
   try {
-    info = normalizeInfo(JSON.parse(await response.text()))
+    info = normalizeInfo(JSON.parse((await readRemoteFile(fetchImpl, VERSION_FILE, BRANCH)).toString('utf8')))
   } catch (error) {
     if (error instanceof RuleError) throw error
     throw new RuleError('rules-panel/update-invalid', 'version.json 不是有效的 JSON。')
@@ -175,8 +215,7 @@ export async function installUpdate({ expectedVersion, baseDir, fetchImpl = fetc
     if (typeof wanted !== 'string' || !HEX64.test(wanted)) {
       throw new RuleError('rules-panel/update-invalid', '缺少 ' + file + ' 的校验值。')
     }
-    const fileResponse = await fetchOrThrow(fetchImpl, rawBase + '/' + info.tag + '/' + file, '下载 ' + file)
-    const buffer = Buffer.from(await fileResponse.arrayBuffer())
+    const buffer = await readRemoteFile(fetchImpl, file, info.tag)
     if (sha256Hex(buffer) !== wanted) {
       throw new RuleError('rules-panel/update-checksum', file + ' 校验失败，更新已取消。')
     }

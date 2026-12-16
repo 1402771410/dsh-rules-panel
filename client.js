@@ -15,6 +15,9 @@ window.__ModuleLoader__.load({
 
     const NS = 'dshRulesPanel'
     const CHANNEL = '/dsh-rules-panel'
+    // Baked in at publish time by tools/publish.mjs so the badge always shows,
+    // even before any RPC completes. The version RPC is only a fallback.
+    const BUILTIN_VERSION = '1.4.2'
 
     const zh = {
       panelLabel: '规则面板',
@@ -133,6 +136,7 @@ window.__ModuleLoader__.load({
       updateCurrent: '当前 v{version}',
       updateLatest: '最新 v{version}',
       updateAvailable: '发现新版本 v{version}',
+      updateAvailableShort: '有新版本 · 更新',
       updateNone: '已是最新版本',
       updateNotes: '更新说明',
       updateInstall: '立即更新到 v{version}',
@@ -142,6 +146,7 @@ window.__ModuleLoader__.load({
       updateClose: '关闭',
       updateDesktopNote: '版本号与更新清单存放在 GitHub 仓库的 version.json 与 CHANGELOG.md。',
       updateErrorDetail: '详情：{detail}',
+      versionHint: '当前已安装版本 v{version}',
       quickbarLabel: '规则符号快捷键',
       symGroupHead: '标题与列表',
       symGroupInline: '强调与块',
@@ -289,6 +294,7 @@ window.__ModuleLoader__.load({
       updateCurrent: 'Current v{version}',
       updateLatest: 'Latest v{version}',
       updateAvailable: 'New version v{version} available',
+      updateAvailableShort: 'Update available',
       updateNone: 'Up to date',
       updateNotes: 'Release notes',
       updateInstall: 'Update to v{version}',
@@ -298,6 +304,7 @@ window.__ModuleLoader__.load({
       updateClose: 'Close',
       updateDesktopNote: 'The version and update manifest live in this repository: version.json and CHANGELOG.md.',
       updateErrorDetail: 'Details: {detail}',
+      versionHint: 'Installed version v{version}',
       quickbarLabel: 'Rule symbol shortcuts',
       symGroupHead: 'Headings and lists',
       symGroupInline: 'Emphasis and blocks',
@@ -360,7 +367,7 @@ window.__ModuleLoader__.load({
       const detail = error instanceof Error ? error.message : String(error ?? '')
       if (code === 'rules-panel/transport') return fmt(t('errTransport'), { detail })
       const key = ERROR_KEYS[code]
-      if (key !== undefined) return t(key)
+      if (key !== undefined) return fmt(t(key), { detail })
       return detail || t('errGeneric')
     }
 
@@ -721,6 +728,7 @@ window.__ModuleLoader__.load({
 .dsh-rules-brand-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-1)); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, var(--dsw-alias-border-l1)); border-radius: 10px; }
 .dsh-rules-heading-group { min-width: 0; }
 .dsh-rules-title { margin: 0; color: var(--dsw-alias-label-primary); font-size: 18px; font-weight: 650; line-height: 1.4; letter-spacing: .015em; }
+.dsh-rules-version { display: inline-block; margin-left: 9px; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsh-rules-line)); border-radius: 7px; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-base)); font-family: var(--dsh-rules-mono); font-size: 11.5px; font-weight: 600; line-height: 1.5; vertical-align: 2px; letter-spacing: .01em; }
 .dsh-rules-subtitle { margin: 2px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; }
 .dsh-rules-topactions { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 8px; }
 .dsh-rules-unsaved-badge { display: inline-flex; align-items: center; flex: none; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 28%, transparent); border-radius: 999px; color: var(--dsw-alias-state-warn-primary); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent); font-size: 11px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
@@ -734,6 +742,7 @@ window.__ModuleLoader__.load({
 .dsh-rules-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, var(--dsw-alias-label-primary)); border-color: var(--dsw-alias-brand-primary); }
 .dsh-rules-btn--quiet { border-color: var(--dsw-alias-border-l1); background: transparent; color: var(--dsw-alias-label-secondary); font-weight: 500; }
 .dsh-rules-btn--quiet:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+.dsh-rules-btn--update { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsh-rules-line)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, var(--dsw-alias-bg-base)); font-weight: 600; }
 .dsh-rules-banner { display: flex; flex: none; align-items: flex-start; gap: 8px; padding: 8px 11px; margin: 0; border: 1px solid; border-radius: 10px; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
 .dsh-rules-banner > span { flex: 1; min-width: 0; }
 .dsh-rules-banner--ok { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 32%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, var(--dsw-alias-bg-layer-1)); }
@@ -1052,8 +1061,10 @@ window.__ModuleLoader__.load({
 .dsh-rules-update-notes li + li { margin-top: 2px; }
 .dsh-rules-update-foot { margin: 10px 0 0; color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 1.55; opacity: .85; }
 .dsh-rules-quick-empty { color: var(--dsw-alias-label-secondary); font-size: 11px; }
-.dsh-rules-outline-list { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
-.dsh-rules-outline-item { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 210px; padding: 2px 8px; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 1.5; cursor: pointer; }
+.dsh-rules-quick-row--outline { flex-wrap: nowrap; overflow: hidden; }
+.dsh-rules-outline-list { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; padding-bottom: 2px; }
+.dsh-rules-outline-list::-webkit-scrollbar { height: 5px; }
+.dsh-rules-outline-item { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: baseline; flex: none; gap: 5px; min-width: 0; max-width: 210px; padding: 2px 8px; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
 .dsh-rules-outline-item[data-level='1'] { color: var(--dsw-alias-label-primary); font-weight: 600; }
 .dsh-rules-outline-item:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
 .dsh-rules-outline-item:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
@@ -1106,6 +1117,8 @@ window.__ModuleLoader__.load({
       const [rows, setRows] = useState([])
       const [pendingDelete, setPendingDelete] = useState(null)
       const [updateView, setUpdateView] = useState(null)
+      const [localVersion, setLocalVersion] = useState(BUILTIN_VERSION)
+      const [updateState, setUpdateState] = useState('idle') // idle | checking | latest | available | error
       const outdentMemory = useRef(null)
       const areaRef = useRef(null)
       const gutterRef = useRef(null)
@@ -1194,6 +1207,25 @@ window.__ModuleLoader__.load({
           if (loadAbort.current) loadAbort.current.abort()
         }
       }, [sessionId])
+
+      // Read the plugin's own version and silently check the repository once on mount.
+      // The result colours the "检查更新" button so the user sees the state without
+      // having to open the dialog. Failures leave the button in its neutral state.
+      useEffect(() => {
+        let alive = true
+        Promise.resolve(rpc('version', {}))
+          .then(result => { if (alive && result && typeof result.version === 'string') setLocalVersion(result.version) })
+          .catch(() => { /* the badge is baked in; this RPC is only a refinement */ })
+        setUpdateState('checking')
+        Promise.resolve(rpc('update-check', {}))
+          .then(result => {
+            if (!alive) return
+            if (result && typeof result.latest === 'string') setLocalVersion(prev => prev && prev !== '0.0.0' ? prev : result.current)
+            setUpdateState(result && result.hasUpdate ? 'available' : 'latest')
+          })
+          .catch(() => { if (alive) setUpdateState('error') })
+        return () => { alive = false }
+      }, [])
 
       useEffect(() => {
         if (notice === null) return undefined
@@ -1667,7 +1699,7 @@ window.__ModuleLoader__.load({
               inlineChips.map(chip => chipNode(chip, 'inline')),
               blockChips.map(chip => chipNode(chip, 'block')),
               editTools.map(chip => chipNode(chip, 'tool')))),
-          h('div', { className: 'dsh-rules-quick-row' },
+          h('div', { className: 'dsh-rules-quick-row dsh-rules-quick-row--outline' },
             h('span', { className: 'dsh-rules-quick-label' }, t('quickOutline')),
             sections.length === 0
               ? h('span', { className: 'dsh-rules-quick-empty' }, t('quickOutlineEmpty'))
@@ -2195,11 +2227,15 @@ window.__ModuleLoader__.load({
       const alertError = actionError ?? (catalog !== null ? loadError : null)
       /* ---- v1.4: version update against the GitHub repository ---- */
       async function checkUpdate() {
+        setUpdateState('checking')
         setUpdateView({ state: 'checking', error: null, info: null })
         try {
           const info = await rpc('update-check', {})
+          setUpdateState(info && info.hasUpdate ? 'available' : 'latest')
+          if (info && typeof info.current === 'string') setLocalVersion(info.current)
           setUpdateView({ state: 'ready', error: null, info })
         } catch (error) {
+          setUpdateState('error')
           setUpdateView({ state: 'error', error, info: null })
         }
       }
@@ -2242,7 +2278,7 @@ window.__ModuleLoader__.load({
               h('ul', null, info.notes.map((line, index) => h('li', { key: 'n' + index }, line))))
             : null,
           view.state === 'error'
-            ? h('p', { className: 'dsh-rules-update-body dsh-rules-update-error', role: 'alert' }, prettyError(t, view.error), view.error && view.error.message ? ' ' + fmt(t('updateErrorDetail'), { detail: view.error.message }) : '')
+            ? h('p', { className: 'dsh-rules-update-body dsh-rules-update-error', role: 'alert' }, prettyError(t, view.error))
             : null,
           installed
             ? h('p', { className: 'dsh-rules-update-body dsh-rules-update-ok', role: 'status' }, t('updateRestart'))
@@ -2283,11 +2319,23 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-rules-brand' },
             h('span', { className: 'dsh-rules-brand-icon' }, h(Icon, { name: 'rules', size: 18 })),
             h('div', { className: 'dsh-rules-heading-group' },
-              h('h2', { className: 'dsh-rules-title' }, t('title')),
+              h('h2', { className: 'dsh-rules-title' }, t('title'),
+                localVersion !== null ? h('span', { className: 'dsh-rules-version', title: fmt(t('versionHint'), { version: localVersion }) }, 'v' + localVersion) : null),
               h('p', { className: 'dsh-rules-subtitle' }, t('subtitle')))),
           h('div', { className: 'dsh-rules-topactions' },
             dirtyCount > 0 ? h('span', { className: 'dsh-rules-unsaved-badge', role: 'status' }, fmt(t('unsavedCount'), { count: dirtyCount })) : null,
-            h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--ghost', 'data-action': 'update-check', disabled: busy !== null, onClick: () => { void checkUpdate() } }, h(Icon, { name: 'refresh', size: 14 }), updateView?.state === 'checking' ? t('updateChecking') : t('updateCheck')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-rules-btn dsh-rules-btn--ghost' + (updateState === 'available' ? ' dsh-rules-btn--update' : ''),
+              'data-action': 'update-check',
+              'data-update-state': updateState,
+              disabled: busy !== null,
+              onClick: () => { void checkUpdate() },
+            },
+              h(Icon, { name: 'refresh', size: 14 }),
+              updateState === 'latest' ? t('updateNone')
+                : updateState === 'available' ? t('updateAvailableShort')
+                  : updateState === 'checking' ? t('updateChecking') : t('updateCheck')),
             h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--ghost', disabled: busy !== null, onClick: requestReload }, h(Icon, { name: 'refresh', size: 14 }), busy === 'load' ? t('loadingShort') : t('refresh')))),
         notice !== null ? banner('ok', notice.text, () => setNotice(null)) : null,
         alertError !== null ? banner('error', prettyError(t, alertError), () => { setActionError(null); setLoadError(null) }) : null,

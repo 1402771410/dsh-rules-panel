@@ -1,11 +1,11 @@
 {
-  "version": "1.4.1",
-  "tag": "v1.4.1",
+  "version": "1.4.2",
+  "tag": "v1.4.2",
   "released": "2026-12-16",
   "notes": [
-    "把「回撤」按钮改名为「回车」，英文为 Enter，功能不变",
-    "「空格」「回车」两个按钮去掉加粗，字体与其它快捷按钮完全一致",
-    "修复截图生成器的样式提取：此前 CSS 被截成空串，图片丢失全部样式"
+    "标题旁显示当前版本号，右上角按钮直接显示「已是最新版本」或「有新版本 · 更新」",
+    "修复检查更新报 fetch failed：改用可达的 GitHub Contents API 读取版本清单与文件，不再依赖被拦截的 raw.githubusercontent.com",
+    "修复错误信息里的 {detail} 占位符未替换问题"
   ],
   "files": [
     "client.js",
@@ -22,17 +22,17 @@
     "CHANGELOG.md"
   ],
   "checksums": {
-    "client.js": "09df6bd531b8c5a5e8ad51aa51fe166ccd23b0895b69afc7468a74299e78c2c6",
-    "index.js": "eb936c5df3a4b88a037c62588bb672fb7680b6db6c242c5dc26da775cb82c82b",
+    "client.js": "7acd119526b18cdac3a329ac8916ea1d7e5d5e8f62df14233cae06bbac92959c",
+    "index.js": "78a173dde0138b62c71bf7d9a6dda732979216e4019b6171f59d1b215c3aec7e",
     "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
-    "update.js": "09b5d4f4a09b3d9eecaef7ea4a5053f94e933f7db332d62832daaae2116e1acc",
-    "package.json": "e0797a2861a5e2640a057fc8e68bd541e9da421bf48306e5fd0da26cd3c93dd5",
+    "update.js": "a6a3e07ce44dc269344eb757d4dec3e84c2bed23a22f336829d0169843726edf",
+    "package.json": "769bf2bf091b30a6bfe745fc8fba0425c2d58ad0f69ad9af4b5ff970b9df6bcf",
     "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
     "locale/zh.json": "5748117d4a07bdc1b8baca7a45245583262f1849fdb5f1e253be5c28f71d5e43",
     "locale/en.json": "3d03f83a43a47824c4f0c1d88beaa6dbb36763f059021bf6ab64bb951f602ace",
     "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
     "README.md": "bbe375aa53602de51dae589f9879c8b0292fa00451fcb7e2600fe6b1902c6800",
     "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
-    "CHANGELOG.md": "ff14b48b87af9ac6531ebc0e4ed7d072fc9a70cf3c679fc68f848ff412d6e100"
+    "CHANGELOG.md": "7b72e3d3d8f456ca79ac24ccc2158833444f08713bba4d65393f435fd723f2f0"
   }
 }

@@ -66,6 +66,9 @@ export function apply(ctx) {
     }
     try {
       signal?.throwIfAborted()
+      if (method === 'version') {
+        return { ok: true, value: { version: await readLocalVersion() } }
+      }
       if (method === 'update-check' || method === 'update-install') {
         const current = await readLocalVersion()
         try {

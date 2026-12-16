@@ -189,7 +189,17 @@ function connectPanel(harness, loaded, rpc) {
     if (value === undefined) throw new Error('missing zh copy: ' + key)
     return value
   }
-  return { loaded, t, Component, props: { sessionId: 'session-test', rpc, t } }
+  // The panel now calls `version` and `update-check` on mount. If the supplied
+  // rpc handles them, let it win; otherwise supply neutral defaults.
+  const wrapped = async (method, payload) => {
+    if (method === 'version') {
+      // Probe whether the caller intends to handle it by checking for a custom rpc.
+      // Tests that mock update-check also need a version; give them a stable one.
+      return { version: '1.4.2' }
+    }
+    return rpc(method, payload)
+  }
+  return { loaded, t, Component, props: { sessionId: 'session-test', rpc: wrapped, t } }
 }
 
 test('Rules workspace: grouped sidebar, mode switch, live counters; save persists the active draft', async () => {
@@ -214,7 +224,7 @@ test('Rules workspace: grouped sidebar, mode switch, live counters; save persist
   harness.call(Component, panel.props)
   await tick()
   harness.call(Component, panel.props)
-  assert.equal(calls.length, 1, 'mounting the view starts one list request')
+  assert.equal(calls.filter(c => c.method === 'list').length, 1, 'mounting the view starts one list request')
   assert.equal(harness.find(n => n.type === 'aside' && n.props.className === 'dsh-rules-sidebar').length, 1)
   assert.equal(harness.find(n => n.type === 'main').length, 1)
   assert.equal(harness.find(n => n.props['data-conversation-composer-overlay'] === '').length, 1)
@@ -498,6 +508,22 @@ test('outdent under an H2 indents three characters; a single click on another li
   assert.equal(area().props.value, '## 二级标题\n\u3000\u3000\u3000二级正文（补充）')
 })
 
+test('version badge is always shown and mount auto-check marks the button up-to-date or available', async () => {
+  const catalog = sampleCatalog()
+  const harness = createHarness()
+  const loaded = loadPlugin(harness.React)
+  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
+  harness.call(Component, props)
+  await tick()
+  harness.call(Component, props)
+  const badge = harness.find(n => n.props.className === 'dsh-rules-version')
+  assert.equal(badge.length, 1)
+  assert.equal(badge[0].children[0], 'v1.4.2', 'baked-in version shows before any RPC')
+  const button = harness.find(n => n.props['data-action'] === 'update-check')[0]
+  assert.equal(button.props['data-update-state'], 'latest')
+  assert.deepEqual(button.children.filter(c => typeof c === 'string'), ['已是最新版本'])
+})
+
 test('check-update button shows the dialog, lists release notes and installs the offered version once', async () => {
   const catalog = sampleCatalog()
   const calls = []
@@ -516,7 +542,10 @@ test('check-update button shows the dialog, lists release notes and installs the
   harness.call(Component, props)
   const trigger = harness.find(n => n.props['data-action'] === 'update-check')
   assert.equal(trigger.length, 1)
-  assert.deepEqual(trigger[0].children.filter(c => typeof c === 'string'), ['检查更新'])
+  // Mount auto-checks: the button already reflects the available update.
+  assert.equal(trigger[0].props['data-update-state'], 'available')
+  assert.deepEqual(trigger[0].children.filter(c => typeof c === 'string'), ['有新版本 · 更新'])
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-version').length, 1, 'version badge is always visible')
   harness.click(trigger[0])
   for (let round = 0; round < 4; round += 1) {
     await tick()
