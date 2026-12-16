@@ -84,7 +84,10 @@ node test/update.test.mjs   # 6 项：版本比较、检查更新、错误码、
 ```
 
 - 三个文件都用 `node:test`，但 **Windows 上必须逐文件 `node` 运行**：`node --test test/` 走目录发现会 EPERM。CI / 脚本里也别用目录模式。
-- `test/update.test.mjs` 用假的 `fetchImpl` 喂内存文件映射，不发真实网络请求；最后一条会调用真实 `update-check`（未联网时得到 `update-network`，联网且远端版本 ≥ 本机时可能得到 `update-invalid`/`update-network` 等，断言只要求错误码在白名单内，不会因为发版而变红）。**注意该测试会真实访问 raw.githubusercontent.com 一次**，离线环境仍应通过。
+- `test/update.test.mjs` 全程用假的 `fetchImpl` 喂内存文件映射（按 `sourceUrls()` 的三个 URL 匹配），不发真实网络请求，离线可跑。
+- **更新源三路回退**（v1.4.3）：`sourceUrls(path, ref)` 依次给出 API / raw / jsDelivr 三个 URL。`readRemoteFile` 逐个尝试，第一个 `ok` 且能解析的胜出；API 分支读 base64 `content`，raw/CDN 读纯文本。顺序上 API 最权威无缓存（但匿名可能 403 限流），raw/CDN 兜底（可能有几分钟缓存，尤其 `main` 分支；固定 tag 的内容不变、无缓存问题）。
+- **版本号显示**：`client.js` 顶部 `BUILTIN_VERSION` 常量在发版时由 `tools/publish.mjs` 自动写成 `package.json.version`（第 104 行附近），标题旁的徽标直接用它，所以版本号必定显示、不等 RPC。宿主 `index.js` 的 `version` RPC 只是精修兜底。挂载时还会静默 `update-check` 一次，按钮 `data-update-state` 反映 latest/available，文字随之变成"已是最新版本"或"有新版本 · 更新"。**改这两处文案要同步 `client.test.mjs` 的断言。**
+- **章节大纲单行**：第三行 `.dsh-rules-quick-row--outline` 强制 `nowrap + overflow:hidden`，`.dsh-rules-outline-list` 用 `overflow-x:auto` 横向滚动，item 用 `flex:none + white-space:nowrap`。不要把它改回 `flex-wrap:wrap`——那会让卡片高度随标题数暴涨。
 - `client.test.mjs` 内置极简 React 替身（`createElement/useState/useRef/useEffect` + 手工重渲染），不需要装 React / jsdom / 浏览器。改组件 hooks 用法时先确认替身支持。`click` 只分派 `onClick`，不模拟焦点/selection，所以回撤测试通过 `onChange({ target: { value } })` 喂文本、断言 `textarea.props.value`。
 - **`tools/shots.mjs` 的 CSS 提取曾有个静默 bug**：原写法 `indexOf('\\n')` 从 `cssStart + 12` 开始找下一个反引号，而 `const CSS = \`` 后面紧跟换行、反引号与声明同一行——`cssStart + 12` 正好越过开头的 tick、下一个字符就是行内首个 tick？实测 `slice(cssStart+12, cssEnd)` 长度为 0，生成的 HTML 完全没有样式（截图退化成无样式页面）。现已改成按行定位 `const CSS = \`\\n` 与行首的收起反引号，并断言长度 > 5000。改 `shots.mjs` 或移动 `const CSS` 时留意这一点。
 - 改任何渲染或 CSS 后，上面的静态断言必须仍过；截图用 `node tools/shots.mjs` 生成 `docs/shots/.src/*.html`，再用无头 Chrome 2× 截（尺寸见 README「开发与测试」），`.src/` 不入库。
