@@ -19,6 +19,12 @@ test('manifest and metadata are valid', async () => {
   assert.ok(pkg.files.includes('rules.js'))
   assert.equal((await readJson(new URL('locale/zh.json', root))).meta.title, '规则面板')
   assert.equal((await readJson(new URL('locale/en.json', root))).meta.title, 'Rules panel')
+  // DSH refuses the whole bundle ("skippedBundles") when engines.dsh rejects the runtime, and the
+  // UI shows nothing at all. The range must admit the prerelease this plugin was verified on.
+  // 1.3.0 shipped with ">=0.3.0", which excludes 0.3.0-rc.2 by semver and made the panel vanish.
+  assert.equal(typeof pkg.engines?.dsh, 'string')
+  assert.ok(!pkg.engines.dsh.includes('>='), 'do not use >= for the dsh engine; prereleases sort below the release')
+  assert.match(pkg.engines.dsh, /^\^0\.3\.0-rc\.\d+$/, 'keep the prerelease suffix so 0.3.0-rc.x is accepted')
 })
 
 test('client registers a native Conversation View tab, not a composer dock', async () => {

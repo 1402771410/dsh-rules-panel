@@ -104,9 +104,11 @@ try {
 
 const tree = await call('POST', '/repos/' + OWNER + '/' + REPO + '/git/trees', { tree: blobs })
 const commit = await call('POST', '/repos/' + OWNER + '/' + REPO + '/git/commits', {
-  message: parentSha
-    ? 'chore: point package metadata and clone URL at 1402771410/dsh-rules-panel; fix publish tree paths'
-    : 'dsh-rules-panel 1.3.0: rules tab with markdown symbol bar, section folding and outline jump',
+  message: args.message
+    ? String(args.message)
+    : parentSha
+      ? 'chore: refresh published files'
+      : 'dsh-rules-panel 1.3.0: rules tab with markdown symbol bar, section folding and outline jump',
   tree: tree.sha,
   parents: parentSha ? [parentSha] : [],
 })

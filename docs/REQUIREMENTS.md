@@ -1,0 +1,104 @@
+# dsh-rules-panel · 规则要求与注意事项
+
+> 面向后续维护者 / 协作者。所有条目来自 `client.js`、`rules.js`、`index.js`、`package.json` 与两份测试的实际断言，不是设想。
+> 版本基线：`1.3.0` · DSH `0.3.0-rc.2` · Node ≥ 18 · MIT。
+
+## 1. 定位（不可漂移）
+
+- 它是 DSH 会话里的**原生页签**：注册在 `conversation.view`，`id: 'dsh-rules-panel'`，`order: 25`（排在对话 0、轨迹 10、上下文 20 之后）。
+- **不是**输入框停靠栏、**不是**浮层、**不是**第二个应用：页面根部带 `data-conversation-composer-overlay` 标记，并且绝不注册 `conversation.input.dock`。
+- 页面只在用户点开「规则」页签时挂载并读盘；切走即卸载，草稿丢弃。
+- 不修改 DSH 源码、核心提示词或无关插件；不主动向模型注入内容，只读写原有的规则文件。
+
+## 2. 客户端硬约束（测试锁死，改代码前先读）
+
+`test/client.test.mjs` 的最后一条与 `test/rules.test.mjs` 的前两条会直接拒绝以下偏离：
+
+| 约束 | 具体断言 |
+| --- | --- |
+| 槽位 | 源码必须含 `ctx.slots.inject('conversation.view', () => ctx.slots.register({`，且登记对象里 `id: 'dsh-rules-panel'`、`order: 25` |
+| 禁停靠栏 | 源码不得出现 `ctx.slots.register('conversation.input.dock'` 或 `inject('conversation.input.dock'` |
+| 根标记 | 根节点必须有 `'data-conversation-composer-overlay': ''` |
+| 主题色 | `const CSS = \`…\`` 提取出的样式：长度 > 5000，且 `/#[0-9a-fA-F]{3,8}\b|\brgba?\(/` 必须为假——**禁止任何字面 hex / rgb / rgba**，只用 `--dsw-alias-*`、`--dsw-static-neutral-bluish-*`、`--dsh-composer-height` |
+| 底部预留 | CSS 必须含 `padding-bottom: calc(var(--dsh-composer-height…`（给会话输入框留位） |
+| 容器查询 | CSS 必须含 `@container rules-frame`（窄容器重排） |
+| 双语文案 | `ctx.locale.register(NS, { zh, en })`，两份字典键集合完全一致；`locale/zh.json` 的 `meta.title` 为「规则面板」，`en` 为 `Rules panel` |
+| 清单字段 | `pkg.name === '@local/dsh-rules-panel'`、`dsh.client.immediately === true`、`exports['./client'] === './client.js'`、`files` 含 `rules.js` |
+| 页签标签 | `label: () => t('viewRules')`，且 `apply` 内先 `ctx.locale.bind(NS)` 再传（标签在组件外解析） |
+| 会话驱动 | `useEffect(…void load(true)…, [sessionId])`——切会话必须重读 |
+
+模块形态：`client.js` 是**无需构建的单文件源码**，以
+`window.__ModuleLoader__.load({ id: '@local/dsh-rules-panel', factory(require) {…} })` 注册，只从模块表取 `react`，不导入 DSH 私有客户端包、不引 CDN / 外部字体。宿主侧只用 Node 标准库，**零第三方运行时依赖**。
+
+## 3. 宿主侧安全与边界（`index.js`）
+
+- RPC 通道固定 `/dsh-rules-panel`，经 `ctx.inject(['connection', 'webServer'], scope => scope.connection.rpc.handle(CHANNEL, handle))` 注册。
+- **第一条检查是身份**：`peer?.principal?.kind !== 'owner'` 直接返回 `rules-panel/forbidden`（早于任何参数解析）；客户端只发 `list / save / create / delete`，未知方法回 `unsupported`。
+- `sessionId` 必须匹配 `/^[A-Za-z0-9_-]{1,256}$/`。工作目录取自 `ctx.get('agents')?.get(id)` / `sessions`，再用 `workingDirectory` 投影，最后回退 `session.header.cwd`；取不到就 `session-not-found`。
+- 客户端即使传了 `path`，宿主也不信任：每次磁盘操作前重新 `discover()`，`path` 必须命中 `catalog[scope].files` 的条目；创建只允许 `catalog[scope].creatable` 里的候选。
+- `RuleError` 以 `{ ok: false, error: { code, message } }` 返回；未预期异常记日志后归一为 `rules-panel/io`。
+
+## 4. 规则链语义（插件管理的那些 `AGENTS.md`）
+
+| 范围 | 顺序 | 候选名 |
+| --- | --- | --- |
+| 全局 | `$DSH_HOME/AGENTS.md` → `$DSH_AGENTS_HOME/AGENTS.md`（默认 `~/.dsh`、`~/.agents`；同路径去重，Windows 比较时忽略大小写） | 仅 `AGENTS.md` |
+| 项目 | 项目根 → 当前会话目录，**每级目录**内按序 | `AGENTS.md` → `CLAUDE.md` → `AGENTS.local.md` → `CLAUDE.local.md` |
+
+- 项目根 = 从 `cwd` 向上第一个含 `.git` 的目录；一路找不到则根就是 `cwd` 本身（`projectRootMarked: false`）。
+- 只列**实际存在**的候选（符号链接跟随 `stat` 判定为普通文件才算）；`creatable` 只在项目根给出缺失候选，全局给出缺失的用户根。
+- 预算常量：`MAX_CHAIN_BYTES = 65536`（每链 64 KiB，超了面板给警告）、`MAX_SOURCE_BYTES = 1048576`（单文件 1 MiB，保存也按此拒绝）。
+- 这些名字 / `.git` 标记对齐 `@deepseek-ai/dsh-agent-instructions` 的默认值。**若在 DSH 里改过 `instructionFileCandidates` / `localInstructionFileCandidates` / `projectRootMarkers`，必须同步 `rules.js` 顶部常量**（`RULE_NAMES`、`LOCAL_RULE_NAMES`、`ROOT_MARKERS`）。
+- 只读判定优先级：符号链接 → `symlink`；>1 MiB → `too-large`；含 NUL 或非法 UTF-8 → `invalid-utf8`。只读条目**内容返回空串**（当前设计，测试依赖），UI 禁用编辑并说明原因。
+- 写完文件不会重启会话或重载插件；模型何时采用新规则取决于 `dsh-agent-instructions` 的下一次基线 / 工具路径刷新。
+
+## 5. 写入语义（`rules.js`，动之前先看断言）
+
+- **save**：`scope` 只能 `global`/`project`；`path` 必须绝对路径且 ≤4096 字符；`revision` 必须是 64 位小写 hex；`content` 为无 NUL 的字符串且 ≤1 MiB。同路径写入经 `pendingWrites` 串行化，`listRules` 会先等队列排空。
+- 保存流程：重新 `discover()` → 找到条目 → 只读则拒 → `entry.revision !== revision` 判冲突破 → `lstat` 必须仍是普通文件且非符号链接 → 再读一次磁盘做 SHA-256 复核 → 按原文件 EOL 还原（`\r\n` 或 `\n`）→ 原子替换。
+- **原子替换**：同目录 `{filename}.{6字节随机hex}.tmp`，`open(temp, 'wx', mode)` 独占创建 → 写入 → 关闭 → `renameWithRetry`；仅对 `EACCES/EBUSY/EPERM` 重试，间隔 `[15, 30, 60, 120, 240, 480]` 毫秒；失败清理临时文件。保留原文件权限位（`mode & 0o777`，缺省 `0o644`）。不自动补换行、不改规则文本。
+- **create**：只接受 `creatable` 候选；`mkdir(dirname, { recursive: true })` 后 `writeFile('', { flag: 'wx' })`——绝不覆盖已有文件，竞态 `EEXIST` 归一为 `already-exists`。
+- **delete 是软删除**：改名到同目录 `{path}.deleted-{YYYYMMDDTHHMMSSZ}-{6位hex}.bak`；拒绝只读 / 符号链接；传了 `revision` 且不一致则 `conflict`。
+- 错误码属于对外契约，前端按 code/message 显示：`bad-request`、`session-not-found`、`not-found`、`read-only`、`conflict`、`too-large`、`already-exists`、`invalid-target`、`forbidden`、`unsupported`、`io`、`transport`。
+
+## 6. UI 约定（用户明确要求：**不要改工具条布局**）
+
+- 顶部符号条在 `renderQuickbar`，**三行**：第一行 7 个行首键（一级/二级/三级标题、无序列表、有序列表、待办清单、引用）；第二行 4 个行内键（加粗、斜体、行内代码、链接）+ 3 个块级键（代码块、表格、分隔线），共 **14 个 chip**；第三行是「章节大纲」跳行。只读或阅读态不渲染，`busy` 时按钮禁用。
+- 按钮只写**中文名**，符号通过 `title` / `aria-label` 悬停显示（`data-symbol` 存实际插入文本）。**实际插入的是纯标记，不含示例词**：`# `、`## `、`### `、`- `、`1. `、`- [ ] `、`> `、`****`、`**`、`` `` ``、`[]()`、三反引号围栏、三行表格骨架、`---`。
+- 行首键 `applyLinePrefix`：保留缩进，先剥掉已有的 `#{1,6}\s+`、`[-*+]\s+(?:\[[ xX]\]\s+)?`、`>\s+`、`\d+[.)]\s+`，再套新标记——**替换不叠加**（二级标题点一级就是降级），光标落到行尾。
+- 行内 / 块级 `insertSnippet`：`caret` 偏移为负——加粗 `-2`、斜体 `-1`、行内代码 `-1`、链接 `-3`（落在 `[]` 内）、围栏 `-5`（落在块内空行）；块级插入时若光标不在行首且前一个字符不是换行会先补 `\n`，但**不补尾随换行**。
+- 阅读态是安全排版：原始 HTML 当文本、图片不自动加载（保留 Markdown 源）、链接仅 `http(s)` / `mailto`。折叠按标题层级成树，状态只在本次页签会话内（切文件保留，重开重置）。`Ctrl/Cmd+E` 切编辑/阅读，`Ctrl/Cmd+S` 保存，`Ctrl/Cmd+S/E` 写在 `aria-keyshortcuts`；**这两个组合键只在 textarea 聚焦时生效**（`onEditorKeyDown` 绑在编辑区上，事件不冒泡到别处），阅读态下按 `Ctrl/Cmd+E` 想切回编辑需先点「编辑」。编辑区里 `Tab` 插入两个空格并移动光标。分组折叠偏好存在 `localStorage` 键 `dsh-rules-panel:ui` 的 `collapsed`（编辑/阅读的 `mode` 也写进同一个键）。
+- 左栏的分组折叠与「文件菜单」是同一套 `renderSidebar`；主区域是 `renderDoc`，单一卡片内含 `renderQuickbar` + `renderEditView` / `renderReadView`。
+- 短线文本无法完整展示时用自带的 `tools/shots.mjs` 重新出图，不要手改 PNG。
+
+## 7. 测试与验收关口
+
+```bash
+node --check client.js
+node --check index.js
+node test/client.test.mjs   # 9 项：页签标签、字典键、工作区/保存、分组折叠、删除确认、空态创建、快捷键、阅读折叠、源码静态约束
+node test/rules.test.mjs    # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除、只读删除拒绝、删除 RPC
+```
+
+- 两个文件都用 `node:test`，但 **Windows 上必须逐文件 `node` 运行**：`node --test test/` 走目录发现会 EPERM。CI / 脚本里也别用目录模式。
+- `client.test.mjs` 内置极简 React 替身（`createElement/useState/useRef/useEffect` + 手工重渲染），不需要装 React / jsdom / 浏览器。改组件 hooks 用法时先确认替身支持。
+- 改任何渲染或 CSS 后，上面的静态断言必须仍过；截图用 `node tools/shots.mjs` 生成 `docs/shots/.src/*.html`，再用无头 Chrome 2× 截（尺寸见 README「开发与测试」），`.src/` 不入库。
+
+## 8. 发布与仓库
+
+- 远程：`https://github.com/1402771410/dsh-rules-panel`（public，`main`，MIT）。`package.json` 的 repository/homepage/bugs 与 README 的 clone 地址已是真实账号。
+- 发布脚本：`node tools/publish.mjs --token=… --repo=dsh-rules-panel`（token 也可走 `GITHUB_TOKEN` 环境变量，**优先用环境变量**，别把 PAT 写在命令行或文件里）。流程：`GET /user` → 建仓（404 时 `POST /user/repos`）→ 逐文件 `git/blobs` → `git/trees`（路径相对仓库根）→ `git/commits`（已有 `main` 则挂父提交，非快进不强推）→ `git/refs`。当前 **20 个文件**（含本文件 `docs/REQUIREMENTS.md`）、一次提交；脚本自身也会被发布上去。
+- 排除规则：目录 `node_modules / .git / .src / _v12`；文件名 `*.bak`、`*.deleted-*`、`.DS_Store`。注意 `_v12/` 只是发布脚本跳过，`.gitignore` 里**没有**它——用 git 命令行提交时别 `git add -A` 把它带进去。
+- 包里 `name` 是 `@local/dsh-rules-panel`（`private:false` 但带 `@local` 作用域，不适合直接发 npm）。若要改名，三处必须同步：`package.json` 的 `name`、`cordis.patch.yml` 里的 `name`、`client.js` 第 10 行 `window.__ModuleLoader__.load({ id: … })`；profile 的 `dsh.profile.bundles` 与 `dependencies` 也要跟着改。
+
+## 9. 踩过的坑（务必记住）
+
+1. **`engines.dsh` 是硬门槛，写错会静默消失**。当前运行 `0.3.0-rc.2`；`">=0.3.0"` 把它判为不满足（预发布版小于正式版），DSH 启动时整条 bundle 进 `skippedBundles`，界面无任何报错，工具条和面板一起没了。正确写法是 `"^0.3.0-rc.2"`。**升到 0.4.x 时会再次不兼容**，需改成 `^0.4.0`（以届时运行版本为准）；不要用版本豁免绕过去。
+2. **两级缓存**：宿主侧改动要重启 DSH（本轮用 `plugin_manager set_bundle` 热重组为 `applied` 即可见 `fiberPhase: active`）；客户端 bundle 因 `immediately: true` 只在页面加载时注入，**宿主已 active 但页面仍不显示时先硬刷新（Ctrl+R / F5）**。
+3. **排查入口**：`list_bundles` 看包是否被接受、`list_plugins` 看条目是否 `active`（被跳过时条目根本不存在）、`cordis_inspect` 的 `client/Slots.listSubTree` 看页签是否已注册；最直接的是用 `dsh-app-boot` 的 `loadProfile('dsh','desktop',<installAnchor>)` 读 `skippedBundles[].reason`。
+4. **不要把密钥写进任何 `AGENTS.md`**。规则文件会被加载进模型上下文，`~/.dsh/AGENTS.md` 已在本次会话中出现过明文 GitHub PAT；该 PAT 也已随聊天/命令行暴露，应立即在 GitHub → Settings → Developer settings 吊销重签，并改用环境变量或凭据文件。
+5. **README 与实现的出入**（本轮已把 README 两处修正：符号条行数、插入文本表；第 ③ 条改为版本范围说明）。仍要留意：文档里写的「两行按钮」指的是 14 个符号键，第三行是大纲、不是符号键；兼容表已改为直接声明 `engines.dsh` 的实际范围（`^0.3.0-rc.2` → 0.3.x，不含 0.4.x）。改文档时对着源码改，不要按文档改代码。
+   - 更新后的 `test/rules.test.mjs` 第一条新增了版本门槛断言：`engines.dsh` 必须是 `^0.3.0-rc.N` 且不得含 `>=`。以后升级 DSH 改范围时要同步改这条正则，否则测试会红。
+6. **只读文件显示为空**是现状而非 bug：symlink / 超 1 MiB / 非 UTF-8 三类文件 `content` 为空串且 `readOnly: true`，测试锁定了这个行为；要改成只读预览需同时改测试与 UI 提示。
+7. **换行风格**：读出时统一为 `\n` 供编辑器显示，保存时若原文件含 `\r\n` 则整体转回 `\r\n`；不要「顺手」规范化用户文件。
+8. **截图即文档**：四张 PNG 是真实组件输出，`docs/shots/.src/*.html` 是中间产物且被 `.gitignore` 排除；改了组件渲染却不重出图，README 图就与实现不符。
