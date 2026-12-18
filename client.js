@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/dsh-rules-panel'
     // Baked in at publish time by tools/publish.mjs so the badge always shows,
     // even before any RPC completes. The version RPC is only a fallback.
-    const BUILTIN_VERSION = '1.8.0'
+    const BUILTIN_VERSION = '1.8.1'
 
     const zh = {
       panelLabel: '规则面板',
@@ -1902,24 +1902,6 @@ window.__ModuleLoader__.load({
         return true
       }
 
-      function moveCaretTo(pos) {
-        const value = activeContent
-        const safe = Math.max(0, Math.min(typeof pos === 'number' ? pos : value.length, value.length))
-        setCaret(caretFrom(value, safe))
-        const area = areaRef.current
-        if (!area) return
-        try {
-          if (typeof area.focus === 'function') area.focus()
-          if (typeof area.setSelectionRange === 'function') area.setSelectionRange(safe, safe)
-          else {
-            area.selectionStart = safe
-            area.selectionEnd = safe
-          }
-        } catch (error) {
-          /* a textarea selection only exists in a browser */
-        }
-      }
-
       function selectionLineRange(value, start, end) {
         const lines = value.split('\n')
         const offsets = lineOffsets(lines)
@@ -2248,44 +2230,8 @@ window.__ModuleLoader__.load({
             return
           }
         }
-        if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-          if (activeFile === null || busy !== null) return
-          const area = areaRef.current
-          if (!area || typeof area.selectionStart !== 'number' || typeof area.selectionEnd !== 'number') return
-          if (area.selectionStart !== area.selectionEnd) return
-          const value = activeContent
-          const pos = Math.max(0, Math.min(area.selectionStart, value.length))
-          const lineStart = lineStartAt(value, pos)
-          const lineEnd = lineEndAt(value, pos)
-          const line = value.slice(lineStart, lineEnd)
-          const prevLine = lineStart > 0 ? value.slice(lineStartAt(value, lineStart - 1), lineStart - 1) : ''
-          const prevIndent = /^[ \t\u3000]*/.exec(prevLine)[0].length
-          if (line.trim() === '') {
-            // blank line: remove it and put the caret on the next line (or the previous line's end at EOF)
-            event.preventDefault()
-            if (lineEnd < value.length) {
-              commitEditorValue(value.slice(0, lineStart) + value.slice(lineEnd + 1), lineStart, lineStart)
-            } else if (lineStart > 0) {
-              const nextValue = value.slice(0, lineStart - 1)
-              commitEditorValue(nextValue, nextValue.length, nextValue.length)
-            }
-            return
-          }
-          const targetOffset = Math.min(prevIndent, line.length)
-          if (pos === lineEnd && targetOffset < line.length) {
-            // end of a text line: retreat to the previous line's indentation column
-            event.preventDefault()
-            moveCaretTo(lineStart + targetOffset)
-            return
-          }
-          if (pos === lineStart + targetOffset) {
-            // already at that indentation column: move to the leftmost edge of the next line
-            event.preventDefault()
-            if (lineEnd < value.length) moveCaretTo(lineEnd + 1)
-            return
-          }
-          return
-        }
+        // Backspace is intentionally NOT intercepted: the browser's native
+        // deletion must work (in-line characters, selections, merging lines).
         if (event.key === 'Enter' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
           if (activeFile === null || busy !== null) return
           const area = areaRef.current

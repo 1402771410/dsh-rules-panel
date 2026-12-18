@@ -203,7 +203,7 @@ function connectPanel(harness, loaded, rpc) {
     if (method === 'version') {
       // Probe whether the caller intends to handle it by checking for a custom rpc.
       // Tests that mock update-check also need a version; give them a stable one.
-      return { version: '1.8.0' }
+      return { version: '1.8.1' }
     }
     return rpc(method, payload)
   }
@@ -567,39 +567,26 @@ test('list shortcuts add ordered, dash or dot markers to the caret line or every
   assert.equal(textarea().props.value, '1. old', 'an existing marker is replaced, not stacked')
 })
 
-test('smart Backspace: blank line vanishes, text line retreats to previous indent, again jumps to next line start', async () => {
+test('Backspace is never intercepted so native character deletion always works', async () => {
   const { harness, Component, props } = await openEditor()
-  const press = () => {
+  const pressBackspace = () => {
     const node = harness.find(n => n.type === 'textarea')[0]
     const ev = { key: 'Backspace', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, prevented: false, preventDefault() { this.prevented = true } }
     node.props.onKeyDown(ev)
     harness.call(Component, props)
     return ev
   }
-  const textarea = () => harness.find(n => n.type === 'textarea')[0]
-
-  // blank line: removed, caret at next line leftmost
-  let area = setEditor(harness, Component, props, 'a\n\nb', 2)
-  let ev = press()
-  assert.equal(ev.prevented, true)
-  assert.equal(textarea().props.value, 'a\nb')
-  assert.equal(area.selectionStart, 2)
-
-  // text line end with indented previous line
-  area = setEditor(harness, Component, props, '  abc\n  def\nlast', 11)
-  ev = press()
-  assert.equal(ev.prevented, true)
-  assert.equal(textarea().props.value, '  abc\n  def\nlast', 'content is untouched by the retreat')
-  assert.equal(area.selectionStart, 8, 'retreated to the previous line indent column (lineStart 6 + 2)')
-  ev = press()
-  assert.equal(ev.prevented, true)
-  assert.equal(area.selectionStart, 12, 'second press moves to the leftmost edge of the next line')
-  assert.equal(textarea().props.value, '  abc\n  def\nlast')
-
-  // an ordinary mid-text backspace is left to the browser
-  setEditor(harness, Component, props, 'abc', 2)
-  ev = press()
-  assert.equal(ev.prevented, false, 'mid-line backspace falls through to default deletion')
+  for (const [value, caret] of [
+    ['abc', 2],            // middle of a line
+    ['  abc', 5],          // end of a text line
+    ['  abc\n  def', 11],  // end of a later line
+    ['a\n\nb', 2],         // blank line
+    ['- item', 6],         // end of a list item
+  ]) {
+    setEditor(harness, Component, props, value, caret)
+    const ev = pressBackspace()
+    assert.equal(ev.prevented, false, 'Backspace must fall through to the browser for ' + JSON.stringify(value))
+  }
 })
 
 test('Enter on a list item continues with same indent and next marker; a second Enter clears the marker', async () => {
@@ -681,7 +668,7 @@ test('version badge is always shown and mount auto-check marks the button up-to-
   harness.call(Component, props)
   const badge = harness.find(n => n.props.className === 'dsh-rules-version')
   assert.equal(badge.length, 1)
-  assert.equal(badge[0].children[0], 'v1.8.0', 'baked-in version shows before any RPC')
+  assert.equal(badge[0].children[0], 'v1.8.1', 'baked-in version shows before any RPC')
   const button = harness.find(n => n.props['data-action'] === 'update-check')[0]
   assert.equal(button.props['data-update-state'], 'latest')
   assert.deepEqual(button.children.filter(c => typeof c === 'string'), ['已是最新版本'])

@@ -1,11 +1,10 @@
 {
-  "version": "1.8.0",
-  "tag": "v1.8.0",
+  "version": "1.8.1",
+  "tag": "v1.8.1",
   "released": "2026-12-18",
   "notes": [
-    "列表行尾回车自动续写：保持缩进，有序列表编号加一，- 与 · 列表沿用同一字符",
-    "回车后未输入再次回车：清除刚添加的列表符号，光标回到最前方",
-    "普通文字行尾回车：下一行延续相同缩进；未输入再次回车则清除该缩进并回到最前方"
+    "修复 Backspace 无法删除字符、光标跳到行首的问题：移除对退格键的自定义拦截，恢复浏览器原生删除",
+    "保留回车续写列表、继承缩进及二次回车清除标记的行为"
   ],
   "files": [
     "client.js",
@@ -23,18 +22,18 @@
     "CHANGELOG.md"
   ],
   "checksums": {
-    "client.js": "c2b7d9f7a628f1ddae0364fadfa4367d1c36bfc14199f6f28c8cabc1adab8ec5",
+    "client.js": "1ae391df3805f3e04ac0523e3ed1ab8dec33e53a981d2e4d434e4d43867ae219",
     "index.js": "8ab940d0e5edb77b02928fea2cecca23f728cc6ce4c310e474d84563e888f154",
     "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
     "update.js": "996acb761968bd018905533f3bbd2348e00973ed6d3900227f1373b34aa70e8d",
     "summarize.js": "a62719a5c60d194b15a4bf241dfede166dfde11e4ad3e4c6b101a125aa4eb387",
-    "package.json": "e37c4fd2659d287474913dee0cab2f3638faf2e6aac15cb7f5bc0e66114ef228",
+    "package.json": "5a88559a405fbf76ac63786020301e9ac4bbcf72fbff7ede70407824bd5dfee0",
     "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
     "locale/zh.json": "a70840fcc05dc4f334581d13edf78aef214ed0ab75a3ecb8014aaeb81b3fa660",
     "locale/en.json": "2334ee1e04168585d9484c1338de77d495f58f6fbebc9356eb8209fee94e7323",
     "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
-    "README.md": "cd14ee12f0de364dbbb9a23cd24beea91541f71131bfd718140cf320849f4897",
+    "README.md": "eb27d5e30373018604f6c5607d8f506aea19f038726ac7d3bf16e95319fbc67f",
     "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
-    "CHANGELOG.md": "df4cdc389519fac184143439525a6c2803352c68a66710af111758ce854c4d3f"
+    "CHANGELOG.md": "f602be9202cb8199f3167facc2363e2e369130289e4664a208f90725888f5505"
   }
 }

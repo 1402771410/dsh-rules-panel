@@ -69,7 +69,7 @@
   - `table` → `openTableDialog()` 开 `tableDialog`（`data-dsh-rules-table` 对话框；`data-table-input="rows"|"cols"` number 输入；`data-table-confirm` / `data-table-cancel`）；`confirmTableDialog()` 生成 Markdown 表：表头 `列1…列N`、`---` 分隔行、`rows-1` 个空数据行，`rows` clamp 1..50、`cols` 1..20；在光标处插入（必要时前后补换行），光标落在第一个表头单元格；取消不改文本。
   - `list`（`data-list` ordered/dash/dot）→ `applyList(kind)`：选中每一行加/替换列表标记；ordered 从 1 递增，dash 为 `- `，dot 为 `· `(U+00B7)；已有标记（`-`、`*`、`+`、todo、`1.`/`1)`、`·`、`•`）先剥掉再加新标记。多行选区每行都加。
   - 只读 / 阅读态不渲染工具栏。
-- **智能退格（Backspace）**：`onEditorKeyDown` 处理无修饰键、无选区的 Backspace：空白行 → 删除该行并把光标放到下一行最左（`lineEnd < value.length` 时删除其换行；最后一行则删前面的换行合并到上一行尾）；有文字行且光标在行尾 → 光标移到 `lineStart + prevIndent`（`prevIndent` = 上一行前导空白长度，clamp 到本行长度）；再次退格（光标正处于该缩进列）→ 光标到下一行最左（`lineEnd + 1`）；其它位置默认删除一个字符。
+- **退格（Backspace，v1.8.1 修正）**：`onEditorKeyDown` **不再拦截** Backspace，交给浏览器原生删除（光标前的字符 / 选区 / 合并行）。v1.7–v1.8.0 的自定义退格逻辑会把行尾退格当“回撤到缩进列”处理，导致无法删除且光标跳到行首，已整体移除；`moveCaretTo` 一并删除。`client.test.mjs` 有回归测试确认各位置按 Backspace 都不会 `preventDefault`。
 - **回车（Enter，v1.8.0）**：`onEditorKeyDown` 处理无修饰键、无选区、光标在行尾的 Enter：
   - 列表行（`parseListLine` 解析 `^indent (digits[.)] | [-*+·•]) whitespace content`）：`content.trim() === ''`（空列表项）→ 清空整行并把光标放到 `lineStart`（列 0）；有文字 → 插入 `\n + indent + 下一标记`，有序数字 +1 并保留 `.` / `)` 分隔符，`-`/`·` 原字符，`*`/`+`/`•` 亦沿用原字符，光标落在标记之后。
   - 空白行：长度 0 → 普通换行（插入 `\n`，光标 `pos+1`）；只有空白字符（都来自刚继承的缩进）→ 清空该行空白、光标 `lineStart`。
