@@ -203,7 +203,7 @@ function connectPanel(harness, loaded, rpc) {
     if (method === 'version') {
       // Probe whether the caller intends to handle it by checking for a custom rpc.
       // Tests that mock update-check also need a version; give them a stable one.
-      return { version: '1.6.0' }
+      return { version: '1.7.0' }
     }
     return rpc(method, payload)
   }
@@ -408,7 +408,8 @@ test('empty catalog leads with creation; creation form targets the selected stan
   assert.equal(JSON.stringify(calls.at(-1).payload), JSON.stringify({ sessionId: 'session-test', scope: 'project', path: 'C:\\work\\empty\\AGENTS.md' }))
 })
 
-test('quick buttons are fully cleared from the editor and ready for a redesign', async () => {
+/* ---------------- v1.7 editor toolbar ---------------- */
+async function openEditor() {
   const catalog = sampleCatalog()
   const harness = createHarness()
   const loaded = loadPlugin(harness.React)
@@ -416,14 +417,189 @@ test('quick buttons are fully cleared from the editor and ready for a redesign',
   harness.call(Component, props)
   await tick()
   harness.call(Component, props)
-  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 0, 'no quickbar in edit mode')
-  assert.equal(harness.find(n => typeof n.props['data-chip'] === 'string').length, 0, 'no quick chips')
-  assert.equal(harness.find(n => (n.props.className ?? '').includes('dsh-rules-outline-item')).length, 0, 'no outline buttons')
-  const area = harness.find(n => n.type === 'textarea')[0]
-  area.props.onChange({ target: { value: '# 标题\n正文' } })
+  return { harness, Component, props }
+}
+
+/** Type content into the textarea and attach a fake textarea node with a settable selection. */
+function setEditor(harness, Component, props, value, start, end) {
+  const a = start === undefined ? value.length : start
+  const b = end === undefined ? a : end
+  harness.find(n => n.type === 'textarea')[0].props.onChange({ target: { value } })
   harness.call(Component, props)
-  assert.match(harness.text(), /未保存/)
-  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 0, 'typing does not bring the toolbar back')
+  const node = harness.find(n => n.type === 'textarea')[0]
+  const area = {
+    value,
+    selectionStart: a,
+    selectionEnd: b,
+    scrollTop: 0,
+    style: {},
+    focus() {},
+    setSelectionRange(x, y) { this.selectionStart = x; this.selectionEnd = y },
+  }
+  node.props.ref.current = area
+  return area
+}
+
+function clickTool(harness, Component, props, predicate) {
+  const btn = harness.find(predicate)[0]
+  assert.ok(btn, 'toolbar button not found')
+  harness.click(btn)
+  harness.call(Component, props)
+}
+
+test('editor toolbar offers heading, indent, table and list buttons and hides in read mode', async () => {
+  const { harness, Component, props } = await openEditor()
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-editorbar').length, 1, 'edit mode shows the toolbar')
+  const actions = harness.find(n => typeof n.props['data-editor-action'] === 'string').map(n => n.props['data-editor-action'])
+  assert.deepEqual(actions, ['heading', 'heading', 'heading', 'indent', 'table', 'list', 'list', 'list'])
+  assert.deepEqual(harness.find(n => n.props['data-editor-action'] === 'heading').map(n => n.props['data-level']), ['1', '2', '3'])
+  assert.deepEqual(harness.find(n => n.props['data-editor-action'] === 'list').map(n => n.props['data-list']), ['ordered', 'dash', 'dot'])
+  harness.click(harness.find(n => n.props.className === 'dsh-rules-modetab')[1])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-editorbar').length, 0, 'reader has no toolbar')
+})
+
+test('heading shortcuts indent under the heading above and nest by two characters', async () => {
+  const { harness, Component, props } = await openEditor()
+  const h2 = n => n.props['data-editor-action'] === 'heading' && n.props['data-level'] === '2'
+  const h3 = n => n.props['data-editor-action'] === 'heading' && n.props['data-level'] === '3'
+  const h1 = n => n.props['data-editor-action'] === 'heading' && n.props['data-level'] === '1'
+
+  const area = setEditor(harness, Component, props, '# 一级标题\n正文')
+  clickTool(harness, Component, props, h2)
+  let textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, '# 一级标题\n  ## 正文')
+  assert.equal(area.selectionStart, textarea.props.value.length, 'caret stays at the end of the new heading')
+
+  setEditor(harness, Component, props, '# A\n  ## B\n文字')
+  clickTool(harness, Component, props, h3)
+  textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, '# A\n  ## B\n    ### 文字')
+
+  setEditor(harness, Component, props, '  ## 小标题', 0)
+  clickTool(harness, Component, props, h1)
+  textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, '# 小标题')
+
+  setEditor(harness, Component, props, '', 0)
+  clickTool(harness, Component, props, h2)
+  textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, '## ', 'with no H1 above the H2 is flush left')
+})
+
+test('indent shortcut adds two spaces at line start: empty line moves the caret, text line never indents mid-text', async () => {
+  const { harness, Component, props } = await openEditor()
+  const indent = n => n.props['data-editor-action'] === 'indent'
+
+  let area = setEditor(harness, Component, props, 'a\n\nb', 2)
+  clickTool(harness, Component, props, indent)
+  let textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, 'a\n  \nb')
+  assert.equal(area.selectionStart, 4, 'caret moved two characters right on the blank line')
+
+  area = setEditor(harness, Component, props, 'hello world', 3)
+  clickTool(harness, Component, props, indent)
+  textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, '  hello world', 'mid-line indent still indents the whole line')
+  assert.equal(area.selectionStart, 5)
+
+  area = setEditor(harness, Component, props, 'a\nb\nc', 0, 5)
+  clickTool(harness, Component, props, indent)
+  textarea = harness.find(n => n.type === 'textarea')[0]
+  assert.equal(textarea.props.value, '  a\n  b\n  c', 'multi-line selection indents every line')
+})
+
+test('table button asks for rows and columns and inserts a Markdown table at the caret', async () => {
+  const { harness, Component, props } = await openEditor()
+  setEditor(harness, Component, props, '', 0)
+  harness.click(harness.find(n => n.props['data-editor-action'] === 'table')[0])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props['data-dsh-rules-table'] === '').length, 1, 'table dialog opens')
+  harness.find(n => n.props['data-table-input'] === 'rows')[0].props.onChange({ target: { value: '3' } })
+  harness.call(Component, props)
+  harness.find(n => n.props['data-table-input'] === 'cols')[0].props.onChange({ target: { value: '2' } })
+  harness.call(Component, props)
+  harness.click(harness.find(n => n.props['data-table-confirm'] === '')[0])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props['data-dsh-rules-table'] === '').length, 0, 'dialog closes after insert')
+  assert.equal(
+    harness.find(n => n.type === 'textarea')[0].props.value,
+    '| 列1 | 列2 |\n| --- | --- |\n|  |  |\n|  |  |',
+  )
+
+  // cancel leaves the text untouched
+  const before = harness.find(n => n.type === 'textarea')[0].props.value
+  harness.click(harness.find(n => n.props['data-editor-action'] === 'table')[0])
+  harness.call(Component, props)
+  harness.click(harness.find(n => n.props['data-table-cancel'] === '')[0])
+  harness.call(Component, props)
+  assert.equal(harness.find(n => n.props['data-dsh-rules-table'] === '').length, 0)
+  assert.equal(harness.find(n => n.type === 'textarea')[0].props.value, before)
+})
+
+test('list shortcuts add ordered, dash or dot markers to the caret line or every selected line', async () => {
+  const { harness, Component, props } = await openEditor()
+  const list = kind => n => n.props['data-editor-action'] === 'list' && n.props['data-list'] === kind
+  const textarea = () => harness.find(n => n.type === 'textarea')[0]
+
+  setEditor(harness, Component, props, 'a\nb\nc', 0, 5)
+  clickTool(harness, Component, props, list('ordered'))
+  assert.equal(textarea().props.value, '1. a\n2. b\n3. c')
+
+  setEditor(harness, Component, props, 'a\nb\nc', 0, 5)
+  clickTool(harness, Component, props, list('dash'))
+  assert.equal(textarea().props.value, '- a\n- b\n- c')
+
+  setEditor(harness, Component, props, 'a\nb\nc', 0, 5)
+  clickTool(harness, Component, props, list('dot'))
+  assert.equal(textarea().props.value, '\u00b7 a\n\u00b7 b\n\u00b7 c')
+
+  setEditor(harness, Component, props, '', 0)
+  clickTool(harness, Component, props, list('ordered'))
+  assert.equal(textarea().props.value, '1. ')
+
+  setEditor(harness, Component, props, '任务', 0)
+  clickTool(harness, Component, props, list('dash'))
+  assert.equal(textarea().props.value, '- 任务')
+
+  setEditor(harness, Component, props, '- old', 0)
+  clickTool(harness, Component, props, list('ordered'))
+  assert.equal(textarea().props.value, '1. old', 'an existing marker is replaced, not stacked')
+})
+
+test('smart Backspace: blank line vanishes, text line retreats to previous indent, again jumps to next line start', async () => {
+  const { harness, Component, props } = await openEditor()
+  const press = () => {
+    const node = harness.find(n => n.type === 'textarea')[0]
+    const ev = { key: 'Backspace', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, prevented: false, preventDefault() { this.prevented = true } }
+    node.props.onKeyDown(ev)
+    harness.call(Component, props)
+    return ev
+  }
+  const textarea = () => harness.find(n => n.type === 'textarea')[0]
+
+  // blank line: removed, caret at next line leftmost
+  let area = setEditor(harness, Component, props, 'a\n\nb', 2)
+  let ev = press()
+  assert.equal(ev.prevented, true)
+  assert.equal(textarea().props.value, 'a\nb')
+  assert.equal(area.selectionStart, 2)
+
+  // text line end with indented previous line
+  area = setEditor(harness, Component, props, '  abc\n  def\nlast', 11)
+  ev = press()
+  assert.equal(ev.prevented, true)
+  assert.equal(textarea().props.value, '  abc\n  def\nlast', 'content is untouched by the retreat')
+  assert.equal(area.selectionStart, 8, 'retreated to the previous line indent column (lineStart 6 + 2)')
+  ev = press()
+  assert.equal(ev.prevented, true)
+  assert.equal(area.selectionStart, 12, 'second press moves to the leftmost edge of the next line')
+  assert.equal(textarea().props.value, '  abc\n  def\nlast')
+
+  // an ordinary mid-text backspace is left to the browser
+  setEditor(harness, Component, props, 'abc', 2)
+  ev = press()
+  assert.equal(ev.prevented, false, 'mid-line backspace falls through to default deletion')
 })
 
 test('version badge is always shown and mount auto-check marks the button up-to-date or available', async () => {
@@ -436,7 +612,7 @@ test('version badge is always shown and mount auto-check marks the button up-to-
   harness.call(Component, props)
   const badge = harness.find(n => n.props.className === 'dsh-rules-version')
   assert.equal(badge.length, 1)
-  assert.equal(badge[0].children[0], 'v1.6.0', 'baked-in version shows before any RPC')
+  assert.equal(badge[0].children[0], 'v1.7.0', 'baked-in version shows before any RPC')
   const button = harness.find(n => n.props['data-action'] === 'update-check')[0]
   assert.equal(button.props['data-update-state'], 'latest')
   assert.deepEqual(button.children.filter(c => typeof c === 'string'), ['已是最新版本'])

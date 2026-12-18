@@ -61,9 +61,16 @@
 - **delete 是软删除**：改名到同目录 `{path}.deleted-{YYYYMMDDTHHMMSSZ}-{6位hex}.bak`；拒绝只读 / 符号链接；传了 `revision` 且不一致则 `conflict`。
 - 错误码属于对外契约，前端按 code/message 显示：`bad-request`、`session-not-found`、`not-found`、`read-only`、`conflict`、`too-large`、`already-exists`、`invalid-target`、`forbidden`、`unsupported`、`io`、`transport`。
 
-## 6. UI 约定（**v1.6.0 起快捷按钮已全部清除，等待重构**）
+## 6. UI 约定（**v1.7.0 起编辑器工具栏重做**）
 
-- **快捷按钮已清空（v1.6.0）**：编辑器上方的整条快捷按钮工具条已移除——`renderQuickbar`、16 个 chip（14 个 Markdown 符号键 + 空格 + 回车）、章节大纲跳行按钮 `outlineOf`/`jumpToLine`、以及 `insertSnippet`/`applyLinePrefix`/`insertSpaces`/`outdentLine` 等辅助函数、对应文案（`sym*`/`quickbarLabel`/`quickOutline*`）与 CSS 全部删除。`client.test.mjs` 有一条守卫测试断言编辑器里不再出现 `dsh-rules-quickbar`、`data-chip` 与大纲按钮。重构按钮与功能时从这里开始。
+- **编辑器工具栏（v1.7.0）**：`renderEditorToolbar(file)` 在编辑态 `renderCodeView` 顶部渲染 `.dsh-rules-editorbar`（`role="toolbar"`），按钮都带 `data-editor-action`：
+  - `heading`（`data-level` 1/2/3）→ `applyHeading(level)`：把光标所在行设为对应级别标题；一级不缩进；二级找光标上方最近且级别小于它的标题（父级），取其缩进 + 2 空格，无父级不缩进；三级同理；已有 `#..` 前缀会被剥掉重设。
+  - `indent` → `indentCurrentLines()`：对选中的每一行（无选区则光标行）行首加 `INDENT = '  '`（两个半角空格）。空行缩进时 caret +2；文本行 caret 也 +2；多行选区逐行加（caret 末端 +2×行数）。不会在文字中间插空格。
+  - `table` → `openTableDialog()` 开 `tableDialog`（`data-dsh-rules-table` 对话框；`data-table-input="rows"|"cols"` number 输入；`data-table-confirm` / `data-table-cancel`）；`confirmTableDialog()` 生成 Markdown 表：表头 `列1…列N`、`---` 分隔行、`rows-1` 个空数据行，`rows` clamp 1..50、`cols` 1..20；在光标处插入（必要时前后补换行），光标落在第一个表头单元格；取消不改文本。
+  - `list`（`data-list` ordered/dash/dot）→ `applyList(kind)`：选中每一行加/替换列表标记；ordered 从 1 递增，dash 为 `- `，dot 为 `· `(U+00B7)；已有标记（`-`、`*`、`+`、todo、`1.`/`1)`、`·`、`•`）先剥掉再加新标记。多行选区每行都加。
+  - 只读 / 阅读态不渲染工具栏。
+- **智能退格（Backspace）**：`onEditorKeyDown` 处理无修饰键、无选区的 Backspace：空白行 → 删除该行并把光标放到下一行最左（`lineEnd < value.length` 时删除其换行；最后一行则删前面的换行合并到上一行尾）；有文字行且光标在行尾 → 光标移到 `lineStart + prevIndent`（`prevIndent` = 上一行前导空白长度，clamp 到本行长度）；再次退格（光标正处于该缩进列）→ 光标到下一行最左（`lineEnd + 1`）；其它位置默认删除一个字符。
+- **caret 恢复**：`pendingCaret` ref 保存操作后的选区；`useEffect(..., [activeContent])` 在重渲染后对 areaRef 调 `focus/setSelectionRange`；`moveCaretTo(pos)` 用于不改变内容的纯光标移动。
 - **版本更新**：右上角 `data-action="update-check"` 按钮 → `rpc('update-check')` → 返回 `{ current, latest, hasUpdate, released, notes, tag, page }`；对话框 `data-dsh-rules-update` 列出更新说明与 `data-update-install="<version>"` 按钮 → `rpc('update-install', { version })` → 成功后提示重启 DSH。错误码 `errUpdate*` 六种都在 `ERROR_KEYS` 与两份字典里。
 - 阅读态是安全排版：原始 HTML 当文本、图片不自动加载（保留 Markdown 源）、链接仅 `http(s)` / `mailto`。折叠按标题层级成树，状态只在本次页签会话内（切文件保留，重开重置）。`Ctrl/Cmd+E` 切编辑/阅读，`Ctrl/Cmd+S` 保存，`Ctrl/Cmd+S/E` 写在 `aria-keyshortcuts`；**这两个组合键只在 textarea 聚焦时生效**（`onEditorKeyDown` 绑在编辑区上，事件不冒泡到别处），阅读态下按 `Ctrl/Cmd+E` 想切回编辑需先点「编辑」。编辑区里 `Tab` 插入两个空格并移动光标。分组折叠偏好存在 `localStorage` 键 `dsh-rules-panel:ui` 的 `collapsed`（编辑/阅读的 `mode` 也写进同一个键）。
 - 左栏的分组折叠与「文件菜单」是同一套 `renderSidebar`；主区域是 `renderDoc`，单一卡片内含 `renderCodeView` / `renderReadView`。
@@ -82,7 +89,7 @@
 
 ```bash
 node --check update.js
-node test/client.test.mjs     # 12 项：页签、字典、工作区/保存、分组折叠、删除、创建、快捷键已清空守卫、一键总结 UI、阅读折叠、源码约束、检查更新
+node test/client.test.mjs     # 17 项：页签、字典、工作区/保存、分组折叠、删除、创建、编辑器工具栏（标题/缩进/表格/列表/退格）、一键总结 UI、阅读折叠、源码约束、检查更新
 node test/rules.test.mjs      # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除
 node test/update.test.mjs     # 7 项：版本比较、多源 URL、检查更新、错误码、校验后原子写入、篡改拒绝、owner 权限
 node test/summarize.test.mjs  # 5 项：prompt、输出清洗、后台完成、取消、失败与缺模型

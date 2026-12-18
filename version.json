@@ -1,10 +1,14 @@
 {
-  "version": "1.6.0",
-  "tag": "v1.6.0",
+  "version": "1.7.0",
+  "tag": "v1.7.0",
   "released": "2026-12-18",
   "notes": [
-    "清除编辑器上方所有快捷按钮（14 个 Markdown 符号键、空格、回车、章节大纲）及其逻辑、样式与文案，为重构按钮与功能让路",
-    "编辑器现在只剩纯文本输入区与底部状态栏；保存、阅读折叠、一键总结、版本更新等功能不受影响"
+    "编辑器工具栏重做：标题（H1/H2/H3）、缩进、表格、有序/无序/点列表按钮回归",
+    "标题快捷键按上方标题自动缩进：二级标题比上方一级标题多缩进两个字符",
+    "缩进快捷键整行缩进两个字符，空行缩进时光标同步后移，支持多行选区",
+    "表格按钮弹出对话框输入行数与列数后插入 Markdown 表格",
+    "列表快捷键在光标行或选中多行添加 1. 2. 3. / - / · 标记",
+    "键盘退格（Backspace）按空白行、行尾缩进位、下一行行首三档处理"
   ],
   "files": [
     "client.js",
@@ -22,18 +26,18 @@
     "CHANGELOG.md"
   ],
   "checksums": {
-    "client.js": "0be4a7ee06be67a78310d803068747d0d4f22c3cf7695c3da87d5eb4b5009ce5",
+    "client.js": "4106cc5c98051029aaffec743cad80da2248cbefc8e460f798eb6833694528f8",
     "index.js": "8ab940d0e5edb77b02928fea2cecca23f728cc6ce4c310e474d84563e888f154",
     "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
     "update.js": "996acb761968bd018905533f3bbd2348e00973ed6d3900227f1373b34aa70e8d",
     "summarize.js": "a62719a5c60d194b15a4bf241dfede166dfde11e4ad3e4c6b101a125aa4eb387",
-    "package.json": "5ce0af3f4166f0b215839459910ef90d28139f13389793842226fa7c75302a2c",
+    "package.json": "d77ab0890ce6d6a2a2a1af48ba904a76c89c430fad8ef28808396ee60340c763",
     "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
     "locale/zh.json": "a70840fcc05dc4f334581d13edf78aef214ed0ab75a3ecb8014aaeb81b3fa660",
     "locale/en.json": "2334ee1e04168585d9484c1338de77d495f58f6fbebc9356eb8209fee94e7323",
     "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
-    "README.md": "4c2c7a3cdf4a8d60a46174df18003ca5352efc58ae8e2bcfbeede3e6d15bb493",
+    "README.md": "99db4b5e5542bce5add3ef58fb4015b92a1a9e2410ba876793eab10d8afd78f8",
     "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
-    "CHANGELOG.md": "a208e5f42286b3a311c91dbb7d48eb60451d309f9550d7d42f68521bf387b867"
+    "CHANGELOG.md": "8a0e3c587069951f05c5beecc8743570e8882ce502b7b8e581de3f314b9fcbdf"
   }
 }

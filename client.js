@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/dsh-rules-panel'
     // Baked in at publish time by tools/publish.mjs so the badge always shows,
     // even before any RPC completes. The version RPC is only a fallback.
-    const BUILTIN_VERSION = '1.6.0'
+    const BUILTIN_VERSION = '1.7.0'
 
     const zh = {
       panelLabel: '规则面板',
@@ -155,6 +155,31 @@ window.__ModuleLoader__.load({
       summarizeDone: '已生成规则草稿，请检查后保存',
       summarizeCancelled: '已取消总结',
       summarizeFailed: '总结失败，请重试或更换模型',
+      toolbarAria: '编辑工具栏',
+      toolGroupHeading: '标题',
+      toolGroupBlock: '块',
+      toolGroupList: '列表',
+      toolH1: '一级标题',
+      toolH2: '二级标题',
+      toolH3: '三级标题',
+      toolH1Hint: '把当前行设为一级标题（不缩进）',
+      toolH2Hint: '在当前行插入二级标题，缩进到上方一级标题下（比它缩进两个字符）',
+      toolH3Hint: '在当前行插入三级标题，缩进到上方标题下（比它缩进两个字符）',
+      toolIndent: '缩进',
+      toolIndentHint: '把选中行（或光标所在行）行首缩进两个字符',
+      toolTable: '表格',
+      toolTableHint: '插入 Markdown 表格，可输入行数与列数',
+      toolListOrdered: '有序列表',
+      toolListOrderedHint: '给选中行加上 1. 2. 3. 列表标记',
+      toolListDash: '无序列表',
+      toolListDashHint: '给选中行加上 - 列表标记',
+      toolListDot: '点列表',
+      toolListDotHint: '给选中行加上 · 列表标记',
+      tableDialogTitle: '插入表格',
+      tableDialogHint: '输入表格的行数与列数（行数包含表头行）。',
+      tableRowsLabel: '行数',
+      tableColsLabel: '列数',
+      tableConfirm: '插入表格',
       quickJumpHint: '跳到第 {line} 行',
       foldHint: '折叠本章节',
       unfoldHint: '展开本章节',
@@ -297,6 +322,31 @@ window.__ModuleLoader__.load({
       summarizeDone: 'Rule draft generated — review and save it',
       summarizeCancelled: 'Summary cancelled',
       summarizeFailed: 'Summary failed — retry or change the model',
+      toolbarAria: 'Editing toolbar',
+      toolGroupHeading: 'Heading',
+      toolGroupBlock: 'Block',
+      toolGroupList: 'List',
+      toolH1: 'H1',
+      toolH2: 'H2',
+      toolH3: 'H3',
+      toolH1Hint: 'Make the current line a level-1 heading (no indent)',
+      toolH2Hint: 'Insert a level-2 heading on this line, indented two characters under the H1 above',
+      toolH3Hint: 'Insert a level-3 heading on this line, indented two characters under the heading above',
+      toolIndent: 'Indent',
+      toolIndentHint: 'Indent the selected line(s), or the caret line, by two characters',
+      toolTable: 'Table',
+      toolTableHint: 'Insert a Markdown table; choose rows and columns',
+      toolListOrdered: 'Ordered list',
+      toolListOrderedHint: 'Prefix selected lines with 1. 2. 3.',
+      toolListDash: 'Dash list',
+      toolListDashHint: 'Prefix selected lines with -',
+      toolListDot: 'Dot list',
+      toolListDotHint: 'Prefix selected lines with ·',
+      tableDialogTitle: 'Insert table',
+      tableDialogHint: 'Enter the rows and columns (rows include the header row).',
+      tableRowsLabel: 'Rows',
+      tableColsLabel: 'Columns',
+      tableConfirm: 'Insert table',
       quickJumpHint: 'Jump to line {line}',
       foldHint: 'Collapse this section',
       unfoldHint: 'Expand this section',
@@ -1042,6 +1092,30 @@ window.__ModuleLoader__.load({
   .dsh-rules-fold-toggle { transition: none; }
 }
 
+/* ---- v1.7 编辑器工具栏 / 表格对话框 ---- */
+.dsh-rules-editorbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px 7px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 78%, var(--dsw-alias-bg-base)); }
+.dsh-rules-tool-group { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.dsh-rules-tool-label { flex: none; color: var(--dsw-alias-label-secondary); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
+.dsh-rules-tool-btn { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; flex: none; min-height: 24px; padding: 2px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; line-height: 1.5; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease; }
+.dsh-rules-tool-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 46%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-brand-primary); }
+.dsh-rules-tool-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.dsh-rules-tool-btn:disabled { opacity: .5; cursor: default; }
+.dsh-rules-table-dialog { width: min(340px, 100%); }
+.dsh-rules-table-fields { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.dsh-rules-table-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dsh-rules-table-field-label { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 550; }
+.dsh-rules-table-input { width: 110px; box-sizing: border-box; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; }
+.dsh-rules-table-input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+@container rules-frame (max-width: 690px) {
+  .dsh-rules-editorbar { padding: 7px 9px 6px; }
+}
+@media (pointer: coarse) {
+  .dsh-rules-tool-btn { min-height: 30px; padding: 3px 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsh-rules-tool-btn { transition: none; }
+}
+
 `
 
     function RulesPanel({ sessionId, rpc, t }) {
@@ -1066,6 +1140,8 @@ window.__ModuleLoader__.load({
       const [localVersion, setLocalVersion] = useState(BUILTIN_VERSION)
       const [updateState, setUpdateState] = useState('idle') // idle | checking | latest | available | error
       const [summarize, setSummarize] = useState({ status: 'idle', phase: '' })
+      const [tableDialog, setTableDialog] = useState(null) // { rows, cols } while open
+      const pendingCaret = useRef(null)
       const areaRef = useRef(null)
       const gutterRef = useRef(null)
       const mirrorRef = useRef(null)
@@ -1637,6 +1713,7 @@ window.__ModuleLoader__.load({
       function renderCodeView(file, lines, view) {
         const dirty = activeDirty
         return h('div', { className: 'dsh-rules-docbody' },
+          renderEditorToolbar(file),
           h('div', { className: 'dsh-rules-codeview', style: { '--dsh-gutter-ch': String(view.gutterDigits) } },
             h('div', {
               className: 'dsh-rules-lineband',
@@ -1759,6 +1836,279 @@ window.__ModuleLoader__.load({
         const next = caretFrom(area.value, typeof area.selectionStart === 'number' ? area.selectionStart : 0)
         setCaret((previous) => (previous.line === next.line && previous.column === next.column ? previous : next))
       }
+
+      /* ---- v1.7 editor toolbar: headings, indent, table dialog, lists, smart backspace ---- */
+      const INDENT = '  '
+
+      function lineStartAt(value, pos) {
+        if (pos <= 0) return 0
+        return value.lastIndexOf('\n', pos - 1) + 1
+      }
+
+      function lineEndAt(value, pos) {
+        const next = value.indexOf('\n', pos)
+        return next === -1 ? value.length : next
+      }
+
+      function lineOffsets(lines) {
+        const offsets = []
+        let acc = 0
+        for (let index = 0; index < lines.length; index += 1) {
+          offsets.push(acc)
+          acc += lines[index].length + 1
+        }
+        return offsets
+      }
+
+      function lineIndexAt(offsets, pos) {
+        let found = 0
+        for (let index = 0; index < offsets.length; index += 1) {
+          if (offsets[index] <= pos) found = index
+        }
+        return found
+      }
+
+      function readSelection() {
+        const value = activeContent
+        const area = areaRef.current
+        let start = value.length
+        let end = value.length
+        try {
+          if (area && typeof area.selectionStart === 'number' && typeof area.selectionEnd === 'number') {
+            start = Math.max(0, Math.min(area.selectionStart, value.length))
+            end = Math.max(0, Math.min(area.selectionEnd, value.length))
+          }
+        } catch (error) {
+          start = value.length
+          end = value.length
+        }
+        if (end < start) {
+          const swap = start
+          start = end
+          end = swap
+        }
+        return { start, end }
+      }
+
+      /** Apply a content change and remember where the caret should land once React re-renders. */
+      function commitEditorValue(nextValue, start, end) {
+        if (activeFile === null || busy !== null) return false
+        if (nextValue === activeContent) return false
+        const safeStart = Math.max(0, Math.min(typeof start === 'number' ? start : nextValue.length, nextValue.length))
+        const safeEnd = Math.max(safeStart, Math.min(typeof end === 'number' ? end : safeStart, nextValue.length))
+        pendingCaret.current = { start: safeStart, end: safeEnd }
+        setCaret(caretFrom(nextValue, safeStart))
+        editDraft(activeScope, activeFile, nextValue)
+        return true
+      }
+
+      function moveCaretTo(pos) {
+        const value = activeContent
+        const safe = Math.max(0, Math.min(typeof pos === 'number' ? pos : value.length, value.length))
+        setCaret(caretFrom(value, safe))
+        const area = areaRef.current
+        if (!area) return
+        try {
+          if (typeof area.focus === 'function') area.focus()
+          if (typeof area.setSelectionRange === 'function') area.setSelectionRange(safe, safe)
+          else {
+            area.selectionStart = safe
+            area.selectionEnd = safe
+          }
+        } catch (error) {
+          /* a textarea selection only exists in a browser */
+        }
+      }
+
+      function selectionLineRange(value, start, end) {
+        const lines = value.split('\n')
+        const offsets = lineOffsets(lines)
+        const first = lineIndexAt(offsets, start)
+        let last = lineIndexAt(offsets, end)
+        if (end > start && end === offsets[last] && last > first) last -= 1
+        return { lines, offsets, first, last }
+      }
+
+      /** Prefix every selected line with two spaces (multi-line selection supported). */
+      function indentCurrentLines() {
+        if (activeFile === null || busy !== null) return
+        const value = activeContent
+        const { start, end } = readSelection()
+        const { lines, first, last } = selectionLineRange(value, start, end)
+        const changed = lines.slice()
+        for (let index = first; index <= last; index += 1) changed[index] = INDENT + changed[index]
+        const next = changed.join('\n')
+        const newEnd = end + INDENT.length * (last - first + 1)
+        commitEditorValue(next, start + INDENT.length, newEnd)
+      }
+
+      /** Indent for a heading of `level` on `lineIndex`: parent heading indent + two chars. */
+      function headingIndentFor(lines, lineIndex, level) {
+        if (level === 1) return 0
+        for (let index = lineIndex - 1; index >= 0; index -= 1) {
+          const match = /^([ \t]*)(#{1,6})[ \t]+/.exec(lines[index])
+          if (match === null) continue
+          if (match[2].length < level) return match[1].length + INDENT.length
+        }
+        return 0
+      }
+
+      /** Turn the caret line into a heading of `level`, nested under the heading above it. */
+      function applyHeading(level) {
+        if (activeFile === null || busy !== null) return
+        const value = activeContent
+        const { start, end } = readSelection()
+        const lines = value.split('\n')
+        const offsets = lineOffsets(lines)
+        const lineIndex = lineIndexAt(offsets, start)
+        const lineStart = offsets[lineIndex]
+        const rawLine = lines[lineIndex]
+        const lead = /^[ \t]*/.exec(rawLine)[0]
+        let rest = rawLine.slice(lead.length)
+        const existing = /^#{1,6}[ \t]*/.exec(rest)
+        if (existing !== null) rest = rest.slice(existing[0].length)
+        const indentCount = headingIndentFor(lines, lineIndex, level)
+        const newLine = ' '.repeat(indentCount) + '#'.repeat(level) + ' ' + rest
+        if (newLine === rawLine) return
+        const changed = lines.slice()
+        changed[lineIndex] = newLine
+        const next = changed.join('\n')
+        const delta = newLine.length - rawLine.length
+        const lineLength = newLine.length
+        const newStart = Math.max(lineStart, Math.min(start + delta, lineStart + lineLength))
+        const newEnd = Math.max(newStart, Math.min(end + delta, lineStart + lineLength))
+        commitEditorValue(next, newStart, newEnd)
+      }
+
+      function listMarker(kind, ordinal) {
+        if (kind === 'ordered') return ordinal + '. '
+        if (kind === 'dot') return '\u00b7 '
+        return '- '
+      }
+
+      /** Add or replace a list marker on every selected line. */
+      function applyList(kind) {
+        if (activeFile === null || busy !== null) return
+        const value = activeContent
+        const { start, end } = readSelection()
+        const { lines, offsets, first, last } = selectionLineRange(value, start, end)
+        const changed = lines.slice()
+        let ordinal = 0
+        for (let index = first; index <= last; index += 1) {
+          const raw = changed[index]
+          const indent = /^[ \t]*/.exec(raw)[0]
+          let rest = raw.slice(indent.length)
+          const markerMatch = /^(?:[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+|\u00b7[ \t]+|\u2022[ \t]+)/.exec(rest)
+          if (markerMatch !== null) rest = rest.slice(markerMatch[0].length)
+          changed[index] = indent + listMarker(kind, ordinal + 1) + rest
+          ordinal += 1
+        }
+        const next = changed.join('\n')
+        if (next === value) return
+        const deltaOf = index => changed[index].length - lines[index].length
+        const startLine = lineIndexAt(offsets, start)
+        let newEnd = end
+        for (let index = first; index <= last; index += 1) newEnd += deltaOf(index)
+        const newStart = Math.max(0, Math.min(start + deltaOf(startLine), next.length))
+        commitEditorValue(next, newStart, Math.max(newStart, Math.min(newEnd, next.length)))
+      }
+
+      function openTableDialog() {
+        if (activeFile === null || busy !== null) return
+        setActionError(null)
+        setTableDialog({ rows: '3', cols: '3' })
+      }
+
+      /** Build a Markdown table at the caret from the dialog's row/column counts. */
+      function confirmTableDialog() {
+        if (tableDialog === null || activeFile === null || busy !== null) return
+        const rowsRaw = parseInt(String(tableDialog.rows), 10)
+        const colsRaw = parseInt(String(tableDialog.cols), 10)
+        const rows = Number.isFinite(rowsRaw) ? Math.max(1, Math.min(50, rowsRaw)) : 3
+        const cols = Number.isFinite(colsRaw) ? Math.max(1, Math.min(20, colsRaw)) : 3
+        const header = '| ' + Array.from({ length: cols }, (unused, index) => '列' + (index + 1)).join(' | ') + ' |'
+        const separator = '| ' + Array.from({ length: cols }, () => '---').join(' | ') + ' |'
+        const body = []
+        for (let index = 0; index < Math.max(0, rows - 1); index += 1) {
+          body.push('| ' + Array.from({ length: cols }, () => '').join(' | ') + ' |')
+        }
+        const block = [header, separator, ...body].join('\n')
+        const value = activeContent
+        const { start, end } = readSelection()
+        const prefix = start > 0 && value[start - 1] !== '\n' ? '\n' : ''
+        const suffix = end < value.length && value[end] !== '\n' ? '\n' : ''
+        const next = value.slice(0, start) + prefix + block + suffix + value.slice(end)
+        const caretPos = start + prefix.length + 2
+        setTableDialog(null)
+        commitEditorValue(next, caretPos, caretPos)
+      }
+
+      function renderTableDialog() {
+        const dialog = tableDialog
+        if (dialog === null) return null
+        return h('div', {
+          className: 'dsh-rules-scrim',
+          'data-dsh-rules-table': '',
+          onClick: (event) => { if (event.target === event.currentTarget) setTableDialog(null) },
+        },
+        h('div', { className: 'dsh-rules-dialog dsh-rules-table-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('tableDialogTitle') },
+          h('div', { className: 'dsh-rules-dialog-head' },
+            h('div', null,
+              h('h3', { className: 'dsh-rules-dialog-title' }, t('tableDialogTitle')),
+              h('p', { className: 'dsh-rules-dialog-body' }, t('tableDialogHint')))),
+          h('div', { className: 'dsh-rules-table-fields' },
+            h('label', { className: 'dsh-rules-table-field' },
+              h('span', { className: 'dsh-rules-table-field-label' }, t('tableRowsLabel')),
+              h('input', {
+                type: 'number', min: 1, max: 50, step: 1,
+                className: 'dsh-rules-table-input',
+                'data-table-input': 'rows',
+                value: dialog.rows,
+                onChange: (event) => { const value = event.target.value; setTableDialog(previous => previous === null ? previous : { ...previous, rows: value }) },
+              })),
+            h('label', { className: 'dsh-rules-table-field' },
+              h('span', { className: 'dsh-rules-table-field-label' }, t('tableColsLabel')),
+              h('input', {
+                type: 'number', min: 1, max: 20, step: 1,
+                className: 'dsh-rules-table-input',
+                'data-table-input': 'cols',
+                value: dialog.cols,
+                onChange: (event) => { const value = event.target.value; setTableDialog(previous => previous === null ? previous : { ...previous, cols: value }) },
+              }))),
+          h('div', { className: 'dsh-rules-dialog-actions' },
+            h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--quiet', 'data-table-cancel': '', onClick: () => setTableDialog(null) }, t('cancel')),
+            h('button', { type: 'button', className: 'dsh-rules-btn dsh-rules-btn--primary', 'data-table-confirm': '', onClick: confirmTableDialog }, t('tableConfirm')))))
+      }
+
+      function renderEditorToolbar(file) {
+        if (file.readOnly === true) return null
+        const btn = (action, label, hint, onClick, extra) => h('button', {
+          type: 'button',
+          className: 'dsh-rules-tool-btn',
+          'data-editor-action': action,
+          ...(extra || {}),
+          title: hint,
+          'aria-label': hint,
+          disabled: busy !== null,
+          onClick,
+        }, label)
+        return h('div', { className: 'dsh-rules-editorbar', role: 'toolbar', 'aria-label': t('toolbarAria') },
+          h('div', { className: 'dsh-rules-tool-group' },
+            h('span', { className: 'dsh-rules-tool-label' }, t('toolGroupHeading')),
+            btn('heading', t('toolH1'), t('toolH1Hint'), () => applyHeading(1), { 'data-level': '1' }),
+            btn('heading', t('toolH2'), t('toolH2Hint'), () => applyHeading(2), { 'data-level': '2' }),
+            btn('heading', t('toolH3'), t('toolH3Hint'), () => applyHeading(3), { 'data-level': '3' })),
+          h('div', { className: 'dsh-rules-tool-group' },
+            h('span', { className: 'dsh-rules-tool-label' }, t('toolGroupBlock')),
+            btn('indent', t('toolIndent'), t('toolIndentHint'), indentCurrentLines),
+            btn('table', t('toolTable'), t('toolTableHint'), openTableDialog)),
+          h('div', { className: 'dsh-rules-tool-group' },
+            h('span', { className: 'dsh-rules-tool-label' }, t('toolGroupList')),
+            btn('list', t('toolListOrdered'), t('toolListOrderedHint'), () => applyList('ordered'), { 'data-list': 'ordered' }),
+            btn('list', t('toolListDash'), t('toolListDashHint'), () => applyList('dash'), { 'data-list': 'dash' }),
+            btn('list', t('toolListDot'), t('toolListDotHint'), () => applyList('dot'), { 'data-list': 'dot' })))
+      }
+
       function toggleSection(key) {
         setFoldedSections((previous) => {
           const next = { ...previous }
@@ -1885,6 +2235,44 @@ window.__ModuleLoader__.load({
             return
           }
         }
+        if (event.key === 'Backspace' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+          if (activeFile === null || busy !== null) return
+          const area = areaRef.current
+          if (!area || typeof area.selectionStart !== 'number' || typeof area.selectionEnd !== 'number') return
+          if (area.selectionStart !== area.selectionEnd) return
+          const value = activeContent
+          const pos = Math.max(0, Math.min(area.selectionStart, value.length))
+          const lineStart = lineStartAt(value, pos)
+          const lineEnd = lineEndAt(value, pos)
+          const line = value.slice(lineStart, lineEnd)
+          const prevLine = lineStart > 0 ? value.slice(lineStartAt(value, lineStart - 1), lineStart - 1) : ''
+          const prevIndent = /^[ \t\u3000]*/.exec(prevLine)[0].length
+          if (line.trim() === '') {
+            // blank line: remove it and put the caret on the next line (or the previous line's end at EOF)
+            event.preventDefault()
+            if (lineEnd < value.length) {
+              commitEditorValue(value.slice(0, lineStart) + value.slice(lineEnd + 1), lineStart, lineStart)
+            } else if (lineStart > 0) {
+              const nextValue = value.slice(0, lineStart - 1)
+              commitEditorValue(nextValue, nextValue.length, nextValue.length)
+            }
+            return
+          }
+          const targetOffset = Math.min(prevIndent, line.length)
+          if (pos === lineEnd && targetOffset < line.length) {
+            // end of a text line: retreat to the previous line's indentation column
+            event.preventDefault()
+            moveCaretTo(lineStart + targetOffset)
+            return
+          }
+          if (pos === lineStart + targetOffset) {
+            // already at that indentation column: move to the leftmost edge of the next line
+            event.preventDefault()
+            if (lineEnd < value.length) moveCaretTo(lineEnd + 1)
+            return
+          }
+          return
+        }
         if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
         if (activeFile === null || busy !== null) return
         const area = areaRef.current
@@ -1946,6 +2334,25 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         setCaret({ line: 1, column: 1 })
       }, [activeKey])
+
+      // After a toolbar/shortcut edit, restore the caret to the position the operation asked for.
+      useEffect(() => {
+        const pending = pendingCaret.current
+        if (pending === null) return
+        pendingCaret.current = null
+        const area = areaRef.current
+        if (!area) return
+        try {
+          if (typeof area.focus === 'function') area.focus()
+          if (typeof area.setSelectionRange === 'function') area.setSelectionRange(pending.start, pending.end)
+          else {
+            area.selectionStart = pending.start
+            area.selectionEnd = pending.end
+          }
+        } catch (error) {
+          /* a textarea selection only exists in a browser */
+        }
+      }, [activeContent])
 
       useEffect(() => {
         measureRows()
@@ -2122,6 +2529,7 @@ window.__ModuleLoader__.load({
           ? workspaceContent
           : h('main', { className: 'dsh-rules-main' }, renderSidebar(), h('div', { className: 'dsh-rules-workspace' }, workspaceContent)),
         pendingDelete !== null && catalog !== null ? renderDeleteDialog() : null,
+        tableDialog !== null ? renderTableDialog() : null,
         renderUpdateDialog()))
     }
 
