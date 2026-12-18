@@ -328,10 +328,8 @@ edit.harness.click(edit.harness.find(n => n.props.className === 'dsh-rules-file'
 edit.harness.call(edit.panel.Component, edit.panel.props)
 shots.push(writeShot('01-panel-edit', page('edit', '<div class="shot"><div class="frame" style="height:720px">' + toHtml(edit.harness.call(edit.panel.Component, edit.panel.props)) + '</div></div>', 1200)))
 
-/* 02 — the symbol bar on its own */
-const bar = edit.harness.find(n => n.props.className === 'dsh-rules-quickbar')[0]
-if (!bar) throw new Error('no quickbar in edit mode')
-shots.push(writeShot('02-symbol-bar', page('bar', '<div class="shot"><div class="frame bar-only">' + toHtml({ type: 'div', props: { className: 'dsh-rules-root' }, children: [bar] }) + '</div></div>', 1000)))
+/* (the former 02 "symbol bar" screenshot is gone: all quick buttons were cleared
+ * in 1.6.0, ready for a redesign. Re-add a shot here once the new toolbar exists.) */
 
 /* 03 — read mode with a collapsed section */
 const read = await mount()

@@ -61,17 +61,12 @@
 - **delete 是软删除**：改名到同目录 `{path}.deleted-{YYYYMMDDTHHMMSSZ}-{6位hex}.bak`；拒绝只读 / 符号链接；传了 `revision` 且不一致则 `conflict`。
 - 错误码属于对外契约，前端按 code/message 显示：`bad-request`、`session-not-found`、`not-found`、`read-only`、`conflict`、`too-large`、`already-exists`、`invalid-target`、`forbidden`、`unsupported`、`io`、`transport`。
 
-## 6. UI 约定（用户明确要求：**不要改工具条布局**——v1.4 只在第二排末尾**追加**了「空格」「回车」两个键，前两排的行结构、三行总布局未动。v1.4.1 中原「回撤」按钮改名为「回车」/ Enter，两个键取消加粗以统一字体）
+## 6. UI 约定（**v1.6.0 起快捷按钮已全部清除，等待重构**）
 
-- 顶部符号条在 `renderQuickbar`，**三行**：第一行 7 个行首键（一级/二级/三级标题、无序列表、有序列表、待办清单、引用）；第二行 4 个行内键（加粗、斜体、行内代码、链接）+ 3 个块级键（代码块、表格、分隔线）+ **v1.4 的两个编辑键「空格」「回车」**（`editTools`，走 `chip.run` 而不是插入模板，带 `.dsh-rules-quick-chip--tool` 样式，v1.4.1 起仅虚线边框、**不加粗**，字体与其它 14 个 chip 一致），共 **16 个 chip**；第三行是「章节大纲」跳行。只读或阅读态不渲染，`busy` 时按钮禁用。
-- **空格** `insertSpaces`：在光标处插入 `\u3000\u3000`（两个全角空格，各占一个汉字宽），替换选区，`resetOutdent()` 清零连击。
-- **回车** `outdentLine`（v1.4.1 前叫「回撤」，功能不变）：单击把当前行收紧到标题正文的内容列——参照**紧挨光标行上方的物理上一行**，仅当它是标题（`^[ \t\u3000]{0,3}(#{1,6})(?:\s+|$)`）时宽度 = `#` 个数 + 1 个全角空格，H1→2、H2→3、H3→4；先剥掉行首已有空白再加该宽度；上一行不是标题时只剥空白。**连击两下**（同一 `lineStart` 且行文本 `memory.line` 未变）在该行**上方**插入一个 `\n`，光标落到新空行的 `lineStart`（即空行第 0 列），并清零计数。空行/标题行上单击只"上膛"（`stage: 1`）不改内容。`onChange`、`onKeyUp`、`insertSpaces`、保存、刷新、切文件都会 `resetOutdent()`；`outdentMemory` 是 `useRef(null)`，不进 state/localStorage。
+- **快捷按钮已清空（v1.6.0）**：编辑器上方的整条快捷按钮工具条已移除——`renderQuickbar`、16 个 chip（14 个 Markdown 符号键 + 空格 + 回车）、章节大纲跳行按钮 `outlineOf`/`jumpToLine`、以及 `insertSnippet`/`applyLinePrefix`/`insertSpaces`/`outdentLine` 等辅助函数、对应文案（`sym*`/`quickbarLabel`/`quickOutline*`）与 CSS 全部删除。`client.test.mjs` 有一条守卫测试断言编辑器里不再出现 `dsh-rules-quickbar`、`data-chip` 与大纲按钮。重构按钮与功能时从这里开始。
 - **版本更新**：右上角 `data-action="update-check"` 按钮 → `rpc('update-check')` → 返回 `{ current, latest, hasUpdate, released, notes, tag, page }`；对话框 `data-dsh-rules-update` 列出更新说明与 `data-update-install="<version>"` 按钮 → `rpc('update-install', { version })` → 成功后提示重启 DSH。错误码 `errUpdate*` 六种都在 `ERROR_KEYS` 与两份字典里。
-- 按钮只写**中文名**，符号通过 `title` / `aria-label` 悬停显示（`data-symbol` 存实际插入文本）。**实际插入的是纯标记，不含示例词**：`# `、`## `、`### `、`- `、`1. `、`- [ ] `、`> `、`****`、`**`、`` `` ``、`[]()`、三反引号围栏、三行表格骨架、`---`。
-- 行首键 `applyLinePrefix`：保留缩进，先剥掉已有的 `#{1,6}\s+`、`[-*+]\s+(?:\[[ xX]\]\s+)?`、`>\s+`、`\d+[.)]\s+`，再套新标记——**替换不叠加**（二级标题点一级就是降级），光标落到行尾。
-- 行内 / 块级 `insertSnippet`：`caret` 偏移为负——加粗 `-2`、斜体 `-1`、行内代码 `-1`、链接 `-3`（落在 `[]` 内）、围栏 `-5`（落在块内空行）；块级插入时若光标不在行首且前一个字符不是换行会先补 `\n`，但**不补尾随换行**。
 - 阅读态是安全排版：原始 HTML 当文本、图片不自动加载（保留 Markdown 源）、链接仅 `http(s)` / `mailto`。折叠按标题层级成树，状态只在本次页签会话内（切文件保留，重开重置）。`Ctrl/Cmd+E` 切编辑/阅读，`Ctrl/Cmd+S` 保存，`Ctrl/Cmd+S/E` 写在 `aria-keyshortcuts`；**这两个组合键只在 textarea 聚焦时生效**（`onEditorKeyDown` 绑在编辑区上，事件不冒泡到别处），阅读态下按 `Ctrl/Cmd+E` 想切回编辑需先点「编辑」。编辑区里 `Tab` 插入两个空格并移动光标。分组折叠偏好存在 `localStorage` 键 `dsh-rules-panel:ui` 的 `collapsed`（编辑/阅读的 `mode` 也写进同一个键）。
-- 左栏的分组折叠与「文件菜单」是同一套 `renderSidebar`；主区域是 `renderDoc`，单一卡片内含 `renderQuickbar` + `renderEditView` / `renderReadView`。
+- 左栏的分组折叠与「文件菜单」是同一套 `renderSidebar`；主区域是 `renderDoc`，单一卡片内含 `renderCodeView` / `renderReadView`。
 - 短线文本无法完整展示时用自带的 `tools/shots.mjs` 重新出图，不要手改 PNG。
 
 ## 6.5 一键总结（v1.5.0，`summarize.js`）
@@ -87,7 +82,7 @@
 
 ```bash
 node --check update.js
-node test/client.test.mjs     # 14 项：页签、字典、工作区/保存、分组折叠、删除、创建、符号快捷键、空格/回车、一键总结 UI、阅读折叠、源码约束、检查更新
+node test/client.test.mjs     # 12 项：页签、字典、工作区/保存、分组折叠、删除、创建、快捷键已清空守卫、一键总结 UI、阅读折叠、源码约束、检查更新
 node test/rules.test.mjs      # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除
 node test/update.test.mjs     # 7 项：版本比较、多源 URL、检查更新、错误码、校验后原子写入、篡改拒绝、owner 权限
 node test/summarize.test.mjs  # 5 项：prompt、输出清洗、后台完成、取消、失败与缺模型
@@ -98,8 +93,7 @@ node test/version.test.mjs    # 1 项：版本与 checksums 一致性
 - `test/update.test.mjs` 全程用假的 `fetchImpl` 喂内存文件映射（按 `sourceUrls()` 的三个 URL 匹配），不发真实网络请求，离线可跑。
 - **更新源三路回退**（v1.4.3）：`sourceUrls(path, ref)` 依次给出 API / raw / jsDelivr 三个 URL。`readRemoteFile` 逐个尝试，第一个 `ok` 且能解析的胜出；API 分支读 base64 `content`，raw/CDN 读纯文本。顺序上 API 最权威无缓存（但匿名可能 403 限流），raw/CDN 兜底（可能有几分钟缓存，尤其 `main` 分支；固定 tag 的内容不变、无缓存问题）。
 - **版本号显示**：`client.js` 顶部 `BUILTIN_VERSION` 常量在发版时由 `tools/publish.mjs` 自动写成 `package.json.version`（第 104 行附近），标题旁的徽标直接用它，所以版本号必定显示、不等 RPC。宿主 `index.js` 的 `version` RPC 只是精修兜底。挂载时还会静默 `update-check` 一次，按钮 `data-update-state` 反映 latest/available，文字随之变成"已是最新版本"或"有新版本 · 更新"。**改这两处文案要同步 `client.test.mjs` 的断言。**
-- **章节大纲单行**：第三行 `.dsh-rules-quick-row--outline` 强制 `nowrap + overflow:hidden`，`.dsh-rules-outline-list` 用 `overflow-x:auto` 横向滚动，item 用 `flex:none + white-space:nowrap`。不要把它改回 `flex-wrap:wrap`——那会让卡片高度随标题数暴涨。
-- `client.test.mjs` 内置极简 React 替身（`createElement/useState/useRef/useEffect` + 手工重渲染），不需要装 React / jsdom / 浏览器。改组件 hooks 用法时先确认替身支持。`click` 只分派 `onClick`，不模拟焦点/selection，所以回撤测试通过 `onChange({ target: { value } })` 喂文本、断言 `textarea.props.value`。
+- `client.test.mjs` 内置极简 React 替身（`createElement/useState/useRef/useEffect` + 手工重渲染），不需要装 React / jsdom / 浏览器。改组件 hooks 用法时先确认替身支持。`click` 只分派 `onClick`，不模拟焦点/selection；旧的回撤测试曾通过 `onChange({ target: { value } })` 喂文本，该测试已随按钮清除移除。
 - **`tools/shots.mjs` 的 CSS 提取曾有个静默 bug**：原写法 `indexOf('\\n')` 从 `cssStart + 12` 开始找下一个反引号，而 `const CSS = \`` 后面紧跟换行、反引号与声明同一行——`cssStart + 12` 正好越过开头的 tick、下一个字符就是行内首个 tick？实测 `slice(cssStart+12, cssEnd)` 长度为 0，生成的 HTML 完全没有样式（截图退化成无样式页面）。现已改成按行定位 `const CSS = \`\\n` 与行首的收起反引号，并断言长度 > 5000。改 `shots.mjs` 或移动 `const CSS` 时留意这一点。
 - 改任何渲染或 CSS 后，上面的静态断言必须仍过；截图用 `node tools/shots.mjs` 生成 `docs/shots/.src/*.html`，再用无头 Chrome 2× 截（尺寸见 README「开发与测试」），`.src/` 不入库。
 

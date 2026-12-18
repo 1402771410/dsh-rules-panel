@@ -203,7 +203,7 @@ function connectPanel(harness, loaded, rpc) {
     if (method === 'version') {
       // Probe whether the caller intends to handle it by checking for a custom rpc.
       // Tests that mock update-check also need a version; give them a stable one.
-      return { version: '1.5.0' }
+      return { version: '1.6.0' }
     }
     return rpc(method, payload)
   }
@@ -408,7 +408,7 @@ test('empty catalog leads with creation; creation form targets the selected stan
   assert.equal(JSON.stringify(calls.at(-1).payload), JSON.stringify({ sessionId: 'session-test', scope: 'project', path: 'C:\\work\\empty\\AGENTS.md' }))
 })
 
-test('symbol shortcuts carry Chinese labels and reveal the markdown on hover', async () => {
+test('quick buttons are fully cleared from the editor and ready for a redesign', async () => {
   const catalog = sampleCatalog()
   const harness = createHarness()
   const loaded = loadPlugin(harness.React)
@@ -416,104 +416,14 @@ test('symbol shortcuts carry Chinese labels and reveal the markdown on hover', a
   harness.call(Component, props)
   await tick()
   harness.call(Component, props)
-  const toolbar = harness.find(n => n.props.className === 'dsh-rules-quickbar')
-  assert.equal(toolbar.length, 1)
-  assert.equal(toolbar[0].props.role, 'toolbar')
-  const chips = harness.find(n => typeof n.props['data-chip'] === 'string')
-  assert.deepEqual(chips.map(n => n.props['data-chip']), ['h1', 'h2', 'h3', 'bullet', 'ordered', 'todo', 'quote', 'bold', 'italic', 'inlinecode', 'link', 'fence', 'table', 'divider', 'space', 'outdent'])
-  assert.deepEqual(chips.map(n => n.children[0]), ['一级标题', '二级标题', '三级标题', '无序列表', '有序列表', '待办清单', '引用', '加粗', '斜体', '行内代码', '链接', '代码块', '表格', '分隔线', '空格', '回车'])
-  assert.equal(chips[14].props['data-symbol'], '\u3000\u3000', '空格 carries two ideographic spaces')
-  assert.equal(chips[15].props.title, '回车 · 对齐当前行（标题缩进 / 内容对齐 / 连按两次加空行）')
-  // v1.4.1: the two new chips must use the same font weight as the original 14.
-  assert.equal((chips[14].props.className || '').includes('dsh-rules-quick-chip--tool'), true)
-  assert.equal(chips.slice(0, 14).every(n => n.props.className === 'dsh-rules-quick-chip'), true)
-  assert.match(source, /\.dsh-rules-quick-chip--tool \{ border-style: dashed; \}/, 'no extra font-weight on the tool chips')
-  assert.equal(chips[0].props.title, '一级标题 · 插入 # 标题')
-  assert.equal(chips[5].props.title, '待办清单 · 插入 - [ ] 待办')
-  assert.ok(chips.every(n => typeof n.props.title === 'string' && n.props.title.length > 0), 'every chip explains itself on hover')
-  assert.ok(chips.slice(0, 14).every(n => n.props.title.includes('插入')), 'the 14 markdown shortcuts say they insert their mark')
-  assert.ok(chips.every(n => typeof n.props['data-symbol'] === 'string' && n.props['data-symbol'].length > 0))
-  const area = () => harness.find(n => n.type === 'textarea')[0].props.value
-  const click = id => {
-    harness.click(harness.find(n => n.props['data-chip'] === id)[0])
-    harness.call(Component, props)
-  }
-  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 0, 'no quickbar in edit mode')
+  assert.equal(harness.find(n => typeof n.props['data-chip'] === 'string').length, 0, 'no quick chips')
+  assert.equal(harness.find(n => (n.props.className ?? '').includes('dsh-rules-outline-item')).length, 0, 'no outline buttons')
+  const area = harness.find(n => n.type === 'textarea')[0]
+  area.props.onChange({ target: { value: '# 标题\n正文' } })
   harness.call(Component, props)
-  assert.equal(area(), '', 'the project file starts empty')
-  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quick-empty').length, 1, 'the outline says there are no headings yet')
-  click('h2')
-  assert.equal(area(), '## ')
-  click('h1')
-  assert.equal(area(), '# ', 'another heading level replaces the old mark')
-  click('todo')
-  assert.equal(area(), '- [ ] ')
-  click('bullet')
-  assert.equal(area(), '- ')
-  click('ordered')
-  assert.equal(area(), '1. ')
-  click('quote')
-  assert.equal(area(), '> ')
-  click('bold')
-  assert.equal(area(), '> ****', 'inline markers leave the caret between them')
-  click('fence')
-  assert.match(area(), /```\n\n```$/)
-  click('divider')
-  assert.match(area(), /---$/)
   assert.match(harness.text(), /未保存/)
-})
-
-test('space chip inserts two ideographic spaces; outdent aligns to heading content then opens a blank line', async () => {
-  const catalog = sampleCatalog()
-  const harness = createHarness()
-  const loaded = loadPlugin(harness.React)
-  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
-  harness.call(Component, props)
-  await tick()
-  harness.call(Component, props)
-  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
-  harness.call(Component, props)
-  const area = () => harness.find(n => n.type === 'textarea')[0]
-  area().props.onChange({ target: { value: '# 一级标题\n正文内容' } })
-  harness.call(Component, props)
-  const chip = id => harness.find(n => n.props['data-chip'] === id)[0]
-  harness.click(chip('space'))
-  harness.call(Component, props)
-  assert.equal(area().props.value, '# 一级标题\n正文内容\u3000\u3000')
-  // First outdent on the content line under an H1 → aligned with the heading text (two characters).
-  harness.click(chip('outdent'))
-  harness.call(Component, props)
-  assert.equal(area().props.value, '# 一级标题\n\u3000\u3000正文内容\u3000\u3000')
-  assert.match(harness.text(), /未保存/)
-  // Second consecutive outdent on the same line → one empty line above, caret at column 1.
-  harness.click(chip('outdent'))
-  harness.call(Component, props)
-  assert.equal(area().props.value, '# 一级标题\n\n\u3000\u3000正文内容\u3000\u3000')
-})
-
-test('outdent under an H2 indents three characters; a single click on another line restarts the count', async () => {
-  const catalog = sampleCatalog()
-  const harness = createHarness()
-  const loaded = loadPlugin(harness.React)
-  const { Component, props } = connectPanel(harness, loaded, async method => method === 'list' ? catalog : null)
-  harness.call(Component, props)
-  await tick()
-  harness.call(Component, props)
-  harness.click(harness.find(n => n.props.className === 'dsh-rules-file')[1])
-  harness.call(Component, props)
-  const area = () => harness.find(n => n.type === 'textarea')[0]
-  area().props.onChange({ target: { value: '## 二级标题\n二级正文' } })
-  harness.call(Component, props)
-  const chip = id => harness.find(n => n.props['data-chip'] === id)[0]
-  harness.click(chip('outdent'))
-  harness.call(Component, props)
-  assert.equal(area().props.value, '## 二级标题\n\u3000\u3000\u3000二级正文')
-  // Typing resets the double-press counter: a later outdent aligns again rather than opening a blank line.
-  area().props.onChange({ target: { value: '## 二级标题\n\u3000\u3000\u3000二级正文（补充）' } })
-  harness.call(Component, props)
-  harness.click(chip('outdent'))
-  harness.call(Component, props)
-  assert.equal(area().props.value, '## 二级标题\n\u3000\u3000\u3000二级正文（补充）')
+  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 0, 'typing does not bring the toolbar back')
 })
 
 test('version badge is always shown and mount auto-check marks the button up-to-date or available', async () => {
@@ -526,7 +436,7 @@ test('version badge is always shown and mount auto-check marks the button up-to-
   harness.call(Component, props)
   const badge = harness.find(n => n.props.className === 'dsh-rules-version')
   assert.equal(badge.length, 1)
-  assert.equal(badge[0].children[0], 'v1.5.0', 'baked-in version shows before any RPC')
+  assert.equal(badge[0].children[0], 'v1.6.0', 'baked-in version shows before any RPC')
   const button = harness.find(n => n.props['data-action'] === 'update-check')[0]
   assert.equal(button.props['data-update-state'], 'latest')
   assert.deepEqual(button.children.filter(c => typeof c === 'string'), ['已是最新版本'])
@@ -635,10 +545,8 @@ test('read mode folds sections and keeps the original heading levels', async () 
   harness.call(Component, props)
   await tick()
   harness.call(Component, props)
-  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 1, 'the editor offers quick commands')
   harness.click(harness.find(n => n.props.className === 'dsh-rules-modetab')[1])
   harness.call(Component, props)
-  assert.equal(harness.find(n => n.props.className === 'dsh-rules-quickbar').length, 0, 'the reader has no quick commands')
   const folds = () => harness.find(n => n.props.className === 'dsh-rules-fold')
   assert.equal(folds().length, 3)
   assert.deepEqual(folds().map(n => n.props['data-level']), ['1', '2', '3'])

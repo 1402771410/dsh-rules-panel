@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/dsh-rules-panel'
     // Baked in at publish time by tools/publish.mjs so the badge always shows,
     // even before any RPC completes. The version RPC is only a fallback.
-    const BUILTIN_VERSION = '1.5.0'
+    const BUILTIN_VERSION = '1.6.0'
 
     const zh = {
       panelLabel: '规则面板',
@@ -155,30 +155,6 @@ window.__ModuleLoader__.load({
       summarizeDone: '已生成规则草稿，请检查后保存',
       summarizeCancelled: '已取消总结',
       summarizeFailed: '总结失败，请重试或更换模型',
-      quickbarLabel: '规则符号快捷键',
-      symGroupHead: '标题与列表',
-      symGroupInline: '强调与块',
-      symH1: '一级标题',
-      symH2: '二级标题',
-      symH3: '三级标题',
-      symBullet: '无序列表',
-      symOrdered: '有序列表',
-      symTodo: '待办清单',
-      symQuote: '引用',
-      symBold: '加粗',
-      symItalic: '斜体',
-      symInlineCode: '行内代码',
-      symLink: '链接',
-      symFence: '代码块',
-      symTable: '表格',
-      symDivider: '分隔线',
-      symTip: '{label} · 插入 {mark}',
-      symSpace: '空格',
-      symSpaceHint: '空两格（　　 ）',
-      symOutdent: '回车',
-      symOutdentHint: '对齐当前行（标题缩进 / 内容对齐 / 连按两次加空行）',
-      quickOutline: '章节大纲',
-      quickOutlineEmpty: '还没有章节标题',
       quickJumpHint: '跳到第 {line} 行',
       foldHint: '折叠本章节',
       unfoldHint: '展开本章节',
@@ -321,30 +297,6 @@ window.__ModuleLoader__.load({
       summarizeDone: 'Rule draft generated — review and save it',
       summarizeCancelled: 'Summary cancelled',
       summarizeFailed: 'Summary failed — retry or change the model',
-      quickbarLabel: 'Rule symbol shortcuts',
-      symGroupHead: 'Headings and lists',
-      symGroupInline: 'Emphasis and blocks',
-      symH1: 'Heading 1',
-      symH2: 'Heading 2',
-      symH3: 'Heading 3',
-      symBullet: 'Bulleted list',
-      symOrdered: 'Numbered list',
-      symTodo: 'Task item',
-      symQuote: 'Blockquote',
-      symBold: 'Bold',
-      symItalic: 'Italic',
-      symInlineCode: 'Inline code',
-      symLink: 'Link',
-      symFence: 'Code block',
-      symTable: 'Table',
-      symDivider: 'Divider',
-      symTip: '{label} · inserts {mark}',
-      symSpace: 'Space',
-      symSpaceHint: 'Two spaces (  )',
-      symOutdent: 'Enter',
-      symOutdentHint: 'Align this line (heading indent / content alignment / twice inserts a blank line)',
-      quickOutline: 'Outline',
-      quickOutlineEmpty: 'No section headings yet',
       quickJumpHint: 'Jump to line {line}',
       foldHint: 'Collapse this section',
       unfoldHint: 'Expand this section',
@@ -1060,19 +1012,7 @@ window.__ModuleLoader__.load({
   .dsh-rules-mirror { font-size: 16px; }
 }
 
-/* ---- v1.3 快捷指令条 / 章节折叠 ---- */
-.dsh-rules-quickbar { display: flex; flex: none; flex-direction: column; gap: 6px; padding: 8px 10px 7px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 78%, var(--dsw-alias-bg-base)); }
-.dsh-rules-quick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.dsh-rules-quick-label { flex: none; color: var(--dsw-alias-label-secondary); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
-.dsh-rules-quick-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
-.dsh-rules-quick-chip { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 24px; padding: 2px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 11.5px; line-height: 1.5; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease; }
-.dsh-rules-quick-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 46%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-brand-primary); }
-.dsh-rules-quick-chip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
-.dsh-rules-quick-chip:disabled { opacity: .5; cursor: default; }
-.dsh-rules-quick-chip--primary { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-base)); color: var(--dsw-alias-brand-primary); font-weight: 600; }
-.dsh-rules-quick-chip--primary > svg { flex: none; }
-.dsh-rules-quick-chip--tool { border-style: dashed; }
-.dsh-rules-quick-chip--tool:hover:not(:disabled) { border-style: solid; }
+/* ---- 章节折叠 ---- */
 .dsh-rules-update { width: min(430px, 100%); }
 .dsh-rules-update-icon { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsh-rules-line)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); }
 .dsh-rules-update-sum { margin: 5px 0 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.5; }
@@ -1084,16 +1024,6 @@ window.__ModuleLoader__.load({
 .dsh-rules-update-notes ul { margin: 0; padding-left: 16px; }
 .dsh-rules-update-notes li + li { margin-top: 2px; }
 .dsh-rules-update-foot { margin: 10px 0 0; color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 1.55; opacity: .85; }
-.dsh-rules-quick-empty { color: var(--dsw-alias-label-secondary); font-size: 11px; }
-.dsh-rules-quick-row--outline { flex-wrap: nowrap; overflow: hidden; }
-.dsh-rules-outline-list { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; padding-bottom: 2px; }
-.dsh-rules-outline-list::-webkit-scrollbar { height: 5px; }
-.dsh-rules-outline-item { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: baseline; flex: none; gap: 5px; min-width: 0; max-width: 210px; padding: 2px 8px; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
-.dsh-rules-outline-item[data-level='1'] { color: var(--dsw-alias-label-primary); font-weight: 600; }
-.dsh-rules-outline-item:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
-.dsh-rules-outline-item:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
-.dsh-rules-outline-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsh-rules-outline-line { flex: none; color: var(--dsw-alias-label-secondary); font-size: 10px; font-variant-numeric: tabular-nums; opacity: .8; }
 .dsh-rules-fold { display: block; margin: 14px 0 0; }
 .dsh-rules-fold:first-child { margin-top: 0; }
 .dsh-rules-fold-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
@@ -1105,19 +1035,11 @@ window.__ModuleLoader__.load({
 .dsh-rules-fold-note { flex: none; align-self: center; padding: 1px 7px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 1.6; }
 .dsh-rules-fold-body { display: block; }
 .dsh-rules-fold[data-collapsed='true'] { opacity: .92; }
-@container rules-frame (max-width: 690px) {
-  .dsh-rules-quickbar { padding: 7px 9px 6px; gap: 5px; }
-  .dsh-rules-quick-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .dsh-rules-quick-row::-webkit-scrollbar { height: 5px; }
-  .dsh-rules-outline-item { max-width: 160px; }
-}
 @media (pointer: coarse) {
-  .dsh-rules-quick-chip { min-height: 30px; padding: 3px 11px; }
-  .dsh-rules-outline-item { min-height: 28px; }
   .dsh-rules-fold-toggle { width: 26px; height: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dsh-rules-quick-chip, .dsh-rules-fold-toggle { transition: none; }
+  .dsh-rules-fold-toggle { transition: none; }
 }
 
 `
@@ -1144,7 +1066,6 @@ window.__ModuleLoader__.load({
       const [localVersion, setLocalVersion] = useState(BUILTIN_VERSION)
       const [updateState, setUpdateState] = useState('idle') // idle | checking | latest | available | error
       const [summarize, setSummarize] = useState({ status: 'idle', phase: '' })
-      const outdentMemory = useRef(null)
       const areaRef = useRef(null)
       const gutterRef = useRef(null)
       const mirrorRef = useRef(null)
@@ -1716,7 +1637,6 @@ window.__ModuleLoader__.load({
       function renderCodeView(file, lines, view) {
         const dirty = activeDirty
         return h('div', { className: 'dsh-rules-docbody' },
-          renderQuickbar(file),
           h('div', { className: 'dsh-rules-codeview', style: { '--dsh-gutter-ch': String(view.gutterDigits) } },
             h('div', {
               className: 'dsh-rules-lineband',
@@ -1751,9 +1671,8 @@ window.__ModuleLoader__.load({
                 onScroll: syncScroll,
                 onSelect: event => trackCaret(event.target),
                 onClick: event => trackCaret(event.target),
-                onKeyUp: event => { trackCaret(event.target); resetOutdent() },
+                onKeyUp: event => trackCaret(event.target),
                 onChange: (event) => {
-                  resetOutdent()
                   editDraft(activeScope, file, event.target.value)
                   trackCaret(event.target)
                 },
@@ -1771,77 +1690,6 @@ window.__ModuleLoader__.load({
               h('span', { className: 'dsh-rules-stat' }, 'UTF-8'),
               h('span', { className: 'dsh-rules-stat', 'data-tone': dirty ? 'warn' : 'ok' }, dirty ? t('stateUnsaved') : t('stateSaved')))))
       }
-      function renderQuickbar(file) {
-        if (file.readOnly === true) return null
-        const sections = outlineOf(activeContent)
-        const fence = String.fromCharCode(96).repeat(3)
-        const tick = String.fromCharCode(96)
-        const headChips = [
-          { id: 'h1', label: t('symH1'), hint: '# 标题', text: '# ' },
-          { id: 'h2', label: t('symH2'), hint: '## 标题', text: '## ' },
-          { id: 'h3', label: t('symH3'), hint: '### 标题', text: '### ' },
-          { id: 'bullet', label: t('symBullet'), hint: '- 条目', text: '- ' },
-          { id: 'ordered', label: t('symOrdered'), hint: '1. 条目', text: '1. ' },
-          { id: 'todo', label: t('symTodo'), hint: '- [ ] 待办', text: '- [ ] ' },
-          { id: 'quote', label: t('symQuote'), hint: '> 引用', text: '> ' },
-        ]
-        const inlineChips = [
-          { id: 'bold', label: t('symBold'), hint: '**加粗**', text: '****', caret: -2 },
-          { id: 'italic', label: t('symItalic'), hint: '*斜体*', text: '**', caret: -1 },
-          { id: 'inlinecode', label: t('symInlineCode'), hint: tick + '代码' + tick, text: tick + tick, caret: -1 },
-          { id: 'link', label: t('symLink'), hint: '[文字](链接)', text: '[]()', caret: -3 },
-        ]
-        const blockChips = [
-          { id: 'fence', label: t('symFence'), hint: fence + ' 代码块 ' + fence, text: fence + String.fromCharCode(10) + String.fromCharCode(10) + fence, caret: -5 },
-          { id: 'table', label: t('symTable'), hint: '| 表头 | 表头 |', text: '| 项 | 值 |' + String.fromCharCode(10) + '| --- | --- |' + String.fromCharCode(10) + '|  |  |' },
-          { id: 'divider', label: t('symDivider'), hint: '---', text: '---' },
-        ]
-        // v1.4: 空格 inserts two ideographic spaces; 回撤 aligns to the heading's content column
-        // and a second consecutive press opens one empty line above with the caret at column 0.
-        const editTools = [
-          { id: 'space', label: t('symSpace'), hint: '\u3000\u3000', text: '\u3000\u3000', run: insertSpaces },
-          { id: 'outdent', label: t('symOutdent'), hint: t('symOutdentHint'), text: '\u3000\u3000', run: outdentLine },
-        ]
-        const tip = (chip) => (chip.run ? chip.label + ' · ' + chip.hint : fmt(t('symTip'), { label: chip.label, mark: chip.hint }))
-        const chipNode = (chip, mode) => h('button', {
-          key: chip.id,
-          type: 'button',
-          className: 'dsh-rules-quick-chip' + (chip.run ? ' dsh-rules-quick-chip--tool' : ''),
-          'data-chip': chip.id,
-          'data-symbol': chip.text,
-          title: tip(chip),
-          'aria-label': tip(chip),
-          disabled: busy !== null,
-          onClick: () => {
-            if (typeof chip.run === 'function') chip.run()
-            else if (mode === 'prefix') applyLinePrefix(chip.text)
-            else insertSnippet(chip.text, { block: mode === 'block', caret: chip.caret || 0 })
-          },
-        }, chip.label)
-        return h('div', { className: 'dsh-rules-quickbar', role: 'toolbar', 'aria-label': t('quickbarLabel') },
-          h('div', { className: 'dsh-rules-quick-row' },
-            h('span', { className: 'dsh-rules-quick-label' }, t('symGroupHead')),
-            h('div', { className: 'dsh-rules-quick-chips' }, headChips.map(chip => chipNode(chip, 'prefix')))),
-          h('div', { className: 'dsh-rules-quick-row' },
-            h('span', { className: 'dsh-rules-quick-label' }, t('symGroupInline')),
-            h('div', { className: 'dsh-rules-quick-chips' },
-              inlineChips.map(chip => chipNode(chip, 'inline')),
-              blockChips.map(chip => chipNode(chip, 'block')),
-              editTools.map(chip => chipNode(chip, 'tool')))),
-          h('div', { className: 'dsh-rules-quick-row dsh-rules-quick-row--outline' },
-            h('span', { className: 'dsh-rules-quick-label' }, t('quickOutline')),
-            sections.length === 0
-              ? h('span', { className: 'dsh-rules-quick-empty' }, t('quickOutlineEmpty'))
-              : h('div', { className: 'dsh-rules-outline-list' }, sections.map((section, index) => h('button', {
-                key: 'outline-' + index,
-                type: 'button',
-                className: 'dsh-rules-outline-item',
-                'data-level': String(section.level),
-                title: fmt(t('quickJumpHint'), { line: section.line }),
-                onClick: () => jumpToLine(section.line),
-              }, h('span', { className: 'dsh-rules-outline-name' }, section.title), h('span', { className: 'dsh-rules-outline-line' }, String(section.line)))))))
-      }
-
       function renderReadView(file) {
         const blocks = activeContent.trim() === '' ? [] : renderMarkdown(activeContent, 'rules-preview')
         const folds = blocks.length === 0 ? [] : foldTree(blocks)
@@ -1911,17 +1759,6 @@ window.__ModuleLoader__.load({
         const next = caretFrom(area.value, typeof area.selectionStart === 'number' ? area.selectionStart : 0)
         setCaret((previous) => (previous.line === next.line && previous.column === next.column ? previous : next))
       }
-      function outlineOf(value) {
-        const lines = splitLines(value)
-        const out = []
-        for (let index = 0; index < lines.length; index += 1) {
-          const match = /^\s{0,3}(#{1,6})\s+(.*\S)\s*$/.exec(lines[index])
-          if (!match) continue
-          out.push({ level: match[1].length, title: match[2].replace(/[*_]/g, ''), line: index + 1 })
-        }
-        return out
-      }
-
       function toggleSection(key) {
         setFoldedSections((previous) => {
           const next = { ...previous }
@@ -1929,193 +1766,6 @@ window.__ModuleLoader__.load({
           else next[key] = true
           return next
         })
-      }
-
-      function placeCaret(value, position) {
-        const safe = typeof position === 'number' && position >= 0 ? Math.min(position, value.length) : 0
-        setCaret(caretFrom(value, safe))
-        const area = areaRef.current
-        if (!area) return
-        try {
-          if (typeof area.focus === 'function') area.focus()
-          if (typeof area.setSelectionRange === 'function') area.setSelectionRange(safe, safe)
-          else {
-            area.selectionStart = safe
-            area.selectionEnd = safe
-          }
-        } catch (error) {
-          /* a textarea selection only exists in a browser */
-        }
-      }
-
-      function insertSnippet(text, options) {
-        const file = activeFile
-        if (!file || busy !== null) return
-        const settings = options === undefined ? {} : options
-        const block = settings.block !== false
-        const current = activeContent
-        const area = areaRef.current
-        let start = current.length
-        let end = current.length
-        try {
-          if (area && typeof area.selectionStart === 'number' && typeof area.selectionEnd === 'number') {
-            start = Math.min(area.selectionStart, area.selectionEnd)
-            end = Math.max(area.selectionStart, area.selectionEnd)
-          }
-        } catch (error) {
-          start = current.length
-          end = current.length
-        }
-        let prefix = ''
-        if (block && start > 0 && current[start - 1] !== '\n') prefix = '\n'
-        let body = text
-        if (block && body.charAt(0) === '\n') body = body.slice(1)
-        const next = current.slice(0, start) + prefix + body + current.slice(end)
-        editDraft(activeScope, file, next)
-        placeCaret(next, start + prefix.length + body.length + (typeof settings.caret === 'number' ? settings.caret : 0))
-      }
-
-      function applyLinePrefix(mark) {
-        const file = activeFile
-        if (!file || busy !== null) return
-        const current = activeContent
-        const area = areaRef.current
-        let position = current.length
-        try {
-          if (area && typeof area.selectionStart === 'number') position = Math.max(0, Math.min(area.selectionStart, current.length))
-        } catch (error) {
-          position = current.length
-        }
-        const before = current.slice(0, position)
-        const lineStart = before.lastIndexOf(String.fromCharCode(10)) + 1
-        const nextBreak = current.indexOf(String.fromCharCode(10), lineStart)
-        const lineEnd = nextBreak === -1 ? current.length : nextBreak
-        const line = current.slice(lineStart, lineEnd)
-        const indent = /^[ \t]*/.exec(line)[0]
-        const rest = line.slice(indent.length).replace(/^(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|>\s+|\d+[.)]\s+)/, '')
-        const nextLine = indent + mark + rest
-        const next = current.slice(0, lineStart) + nextLine + current.slice(lineEnd)
-        editDraft(activeScope, file, next)
-        placeCaret(next, lineStart + nextLine.length)
-      }
-
-      function jumpToLine(line) {
-        const lines = splitLines(activeContent)
-        const target = Math.max(1, Math.min(line, lines.length))
-        let position = 0
-        for (let index = 0; index < target - 1; index += 1) position += lines[index].length + 1
-        placeCaret(activeContent, position)
-      }
-
-      /* ---- v1.4: space shortcut + outdent ("回撤") shortcut ----
-       * 空格: inserts two full-width ideographic spaces (U+3000, one character
-       * each) at the caret, replacing any selection.
-       *
-       * 回撤: tightens the caret's line so it lines up under the heading text.
-       *   press 1 on line 2 after "# 一级标题" → prepend two characters (one
-       *           per heading level + 1: H1 → 2, H2 → 3 ...); content anywhere
-       *           under that heading gets the same indent, i.e. lines up with
-       *           the content already there.
-       *   press 2 right away on the same line → open one empty line above it
-       *           and put the caret at the very front of that empty line.
-       * Typing, moving to another line, or using another shortcut resets it.
-       */
-      const INDENT_UNIT = '\u3000\u3000'
-
-      function lineRangeOf(value, position) {
-        const safe = Math.max(0, Math.min(typeof position === 'number' ? position : value.length, value.length))
-        const previous = value.lastIndexOf(String.fromCharCode(10), safe - 1)
-        const lineStart = previous + 1
-        const nextBreak = value.indexOf(String.fromCharCode(10), safe)
-        const lineEnd = nextBreak === -1 ? value.length : nextBreak
-        return { lineStart, lineEnd, line: value.slice(lineStart, lineEnd), caret: safe }
-      }
-
-      /** Indent width, in characters, that lines content up under a heading's text. */
-      function headingIndentWidth(line) {
-        const match = /^[ \t\u3000]{0,3}(#{1,6})(?:[ \t\u3000]+|$)/.exec(line)
-        return match === null ? 0 : match[1].length + 1
-      }
-
-      function resetOutdent() {
-        outdentMemory.current = null
-      }
-
-      function insertSpaces() {
-        const file = activeFile
-        if (!file || busy !== null) return
-        const current = activeContent
-        const area = areaRef.current
-        let start = current.length
-        let end = current.length
-        try {
-          if (area && typeof area.selectionStart === 'number' && typeof area.selectionEnd === 'number') {
-            start = Math.min(area.selectionStart, area.selectionEnd)
-            end = Math.max(area.selectionStart, area.selectionEnd)
-          }
-        } catch (error) {
-          start = current.length
-          end = current.length
-        }
-        const next = current.slice(0, start) + INDENT_UNIT + current.slice(end)
-        resetOutdent()
-        editDraft(activeScope, file, next)
-        placeCaret(next, start + INDENT_UNIT.length)
-      }
-
-      function outdentLine() {
-        const file = activeFile
-        if (!file || busy !== null) return
-        const current = activeContent
-        const area = areaRef.current
-        let position = current.length
-        try {
-          if (area && typeof area.selectionStart === 'number') position = Math.max(0, Math.min(area.selectionStart, current.length))
-        } catch (error) {
-          position = current.length
-        }
-        const { lineStart, lineEnd, line, caret } = lineRangeOf(current, position)
-        const memory = outdentMemory.current
-        // Consecutive presses count only while the caret stays on the very same line text.
-        const reusable = memory !== null && memory.lineStart === lineStart && memory.line === line
-        const doubled = reusable && memory.stage === 1
-
-        if (doubled) {
-          // Second press: one empty line above, caret at the very front of it.
-          const next = current.slice(0, lineStart) + String.fromCharCode(10) + current.slice(lineStart)
-          resetOutdent()
-          editDraft(activeScope, file, next)
-          placeCaret(next, lineStart)
-          return
-        }
-
-        // First press: align with the content column of the nearest heading above.
-        if (line.trim() === '') {
-          resetOutdent()
-          return
-        }
-        if (headingIndentWidth(line) > 0) {
-          // A heading itself has nothing to align under; arm the second press which opens the empty line.
-          outdentMemory.current = { lineStart, line, stage: 1 }
-          return
-        }
-        let width = 0
-        if (lineStart > 0) {
-          const head = current.slice(0, lineStart - 1)
-          const parentLine = head.slice(head.lastIndexOf(String.fromCharCode(10)) + 1)
-          width = headingIndentWidth(parentLine)
-        }
-        const nextLine = width > 0 ? '\u3000'.repeat(width) + line.replace(/^[ \t\u3000]+/, '') : line.replace(/^[ \t\u3000]+/, '')
-        if (nextLine === line) {
-          // Already aligned: just arm the second press.
-          outdentMemory.current = { lineStart, line, stage: 1 }
-          return
-        }
-        const next = current.slice(0, lineStart) + nextLine + current.slice(lineEnd)
-        outdentMemory.current = { lineStart, line: nextLine, stage: 1 }
-        editDraft(activeScope, file, next)
-        const delta = nextLine.length - line.length
-        placeCaret(next, Math.max(lineStart, caret + delta))
       }
 
       function foldTree(blocks) {
