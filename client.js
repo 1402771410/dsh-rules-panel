@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const CHANNEL = '/dsh-rules-panel'
     // Baked in at publish time by tools/publish.mjs so the badge always shows,
     // even before any RPC completes. The version RPC is only a fallback.
-    const BUILTIN_VERSION = '1.7.0'
+    const BUILTIN_VERSION = '1.8.0'
 
     const zh = {
       panelLabel: '规则面板',
@@ -1986,6 +1986,19 @@ window.__ModuleLoader__.load({
         return '- '
       }
 
+      /** Parse a list line into its indent and marker, or null when the line is not a list item. */
+      function parseListLine(line) {
+        const ordered = /^([ \t\u3000]*)(\d+)([.)])[ \t\u3000]+(.*)$/.exec(line)
+        if (ordered !== null) {
+          return { indent: ordered[1], kind: 'ordered', number: Number(ordered[2]), delimiter: ordered[3], content: ordered[4] }
+        }
+        const bullet = /^([ \t\u3000]*)([-*+\u00b7\u2022])[ \t\u3000]+(.*)$/.exec(line)
+        if (bullet !== null) {
+          return { indent: bullet[1], kind: 'bullet', char: bullet[2], content: bullet[3] }
+        }
+        return null
+      }
+
       /** Add or replace a list marker on every selected line. */
       function applyList(kind) {
         if (activeFile === null || busy !== null) return
@@ -2271,6 +2284,57 @@ window.__ModuleLoader__.load({
             if (lineEnd < value.length) moveCaretTo(lineEnd + 1)
             return
           }
+          return
+        }
+        if (event.key === 'Enter' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+          if (activeFile === null || busy !== null) return
+          const area = areaRef.current
+          if (!area || typeof area.selectionStart !== 'number' || typeof area.selectionEnd !== 'number') return
+          if (area.selectionStart !== area.selectionEnd) return
+          const value = activeContent
+          const pos = Math.max(0, Math.min(area.selectionStart, value.length))
+          const lineStart = lineStartAt(value, pos)
+          const lineEnd = lineEndAt(value, pos)
+          if (pos !== lineEnd) return
+          const line = value.slice(lineStart, lineEnd)
+          const list = parseListLine(line)
+          if (list !== null) {
+            event.preventDefault()
+            if (list.content.trim() === '') {
+              // empty list item: clear the marker that was just added and put the caret at the very front
+              const nextValue = value.slice(0, lineStart) + value.slice(lineEnd)
+              commitEditorValue(nextValue, lineStart, lineStart)
+              return
+            }
+            const nextMarker = list.kind === 'ordered'
+              ? (list.number + 1) + list.delimiter + ' '
+              : list.char + ' '
+            const inserted = '\n' + list.indent + nextMarker
+            const nextValue = value.slice(0, pos) + inserted + value.slice(pos)
+            const caretPos = pos + inserted.length
+            commitEditorValue(nextValue, caretPos, caretPos)
+            return
+          }
+          if (line.trim() === '') {
+            event.preventDefault()
+            if (line.length === 0) {
+              // truly empty line: an ordinary newline
+              const nextValue = value.slice(0, pos) + '\n' + value.slice(pos)
+              commitEditorValue(nextValue, pos + 1, pos + 1)
+              return
+            }
+            // whitespace-only line (the indent just inherited from a text line): clear it, caret to the very front
+            const nextValue = value.slice(0, lineStart) + value.slice(lineEnd)
+            commitEditorValue(nextValue, lineStart, lineStart)
+            return
+          }
+          // non-list text line: newline keeping the same indentation, caret after it
+          event.preventDefault()
+          const indent = /^[ \t\u3000]*/.exec(line)[0]
+          const inserted = '\n' + indent
+          const nextValue = value.slice(0, pos) + inserted + value.slice(pos)
+          const caretPos = pos + inserted.length
+          commitEditorValue(nextValue, caretPos, caretPos)
           return
         }
         if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return

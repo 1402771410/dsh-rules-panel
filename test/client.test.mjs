@@ -203,7 +203,7 @@ function connectPanel(harness, loaded, rpc) {
     if (method === 'version') {
       // Probe whether the caller intends to handle it by checking for a custom rpc.
       // Tests that mock update-check also need a version; give them a stable one.
-      return { version: '1.7.0' }
+      return { version: '1.8.0' }
     }
     return rpc(method, payload)
   }
@@ -602,6 +602,75 @@ test('smart Backspace: blank line vanishes, text line retreats to previous inden
   assert.equal(ev.prevented, false, 'mid-line backspace falls through to default deletion')
 })
 
+test('Enter on a list item continues with same indent and next marker; a second Enter clears the marker', async () => {
+  const { harness, Component, props } = await openEditor()
+  const pressEnter = () => {
+    const node = harness.find(n => n.type === 'textarea')[0]
+    const ev = { key: 'Enter', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, prevented: false, preventDefault() { this.prevented = true } }
+    node.props.onKeyDown(ev)
+    harness.call(Component, props)
+    return ev
+  }
+  const textarea = () => harness.find(n => n.type === 'textarea')[0]
+
+  const src = '  1. first'
+  let area = setEditor(harness, Component, props, src, src.length)
+  let ev = pressEnter()
+  assert.equal(ev.prevented, true)
+  assert.equal(textarea().props.value, src + '\n  2. ')
+  assert.equal(area.selectionStart, (src + '\n  2. ').length, 'caret right after the inherited marker')
+  ev = pressEnter()
+  assert.equal(ev.prevented, true)
+  assert.equal(textarea().props.value, src + '\n')
+  assert.equal(area.selectionStart, (src + '\n').length, 'caret at the very front of the emptied line')
+
+  setEditor(harness, Component, props, '- a', 3)
+  pressEnter()
+  assert.equal(textarea().props.value, '- a\n- ')
+  pressEnter()
+  assert.equal(textarea().props.value, '- a\n')
+
+  setEditor(harness, Component, props, '\u00b7 a', 3)
+  pressEnter()
+  assert.equal(textarea().props.value, '\u00b7 a\n\u00b7 ')
+  pressEnter()
+  assert.equal(textarea().props.value, '\u00b7 a\n')
+})
+
+test('Enter at the end of a text line keeps the same indent; a second Enter clears the inherited indent', async () => {
+  const { harness, Component, props } = await openEditor()
+  const pressEnter = () => {
+    const node = harness.find(n => n.type === 'textarea')[0]
+    const ev = { key: 'Enter', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, prevented: false, preventDefault() { this.prevented = true } }
+    node.props.onKeyDown(ev)
+    harness.call(Component, props)
+    return ev
+  }
+  const textarea = () => harness.find(n => n.type === 'textarea')[0]
+
+  const src = '  hello'
+  let area = setEditor(harness, Component, props, src, src.length)
+  let ev = pressEnter()
+  assert.equal(ev.prevented, true)
+  assert.equal(textarea().props.value, src + '\n  ')
+  assert.equal(area.selectionStart, src.length + 3, 'caret after the inherited two-space indent')
+  ev = pressEnter()
+  assert.equal(ev.prevented, true)
+  assert.equal(textarea().props.value, src + '\n', 'second Enter clears the inherited indent')
+  assert.equal(area.selectionStart, src.length + 1, 'caret at the very front of the line')
+
+  // unindented text line: the new line starts empty at column 0
+  const plain = setEditor(harness, Component, props, 'hello', 5)
+  pressEnter()
+  assert.equal(textarea().props.value, 'hello\n')
+  assert.equal(plain.selectionStart, 6)
+
+  // Enter in the middle of a line is left to the browser
+  setEditor(harness, Component, props, 'hello', 2)
+  const mid = pressEnter()
+  assert.equal(mid.prevented, false)
+})
+
 test('version badge is always shown and mount auto-check marks the button up-to-date or available', async () => {
   const catalog = sampleCatalog()
   const harness = createHarness()
@@ -612,7 +681,7 @@ test('version badge is always shown and mount auto-check marks the button up-to-
   harness.call(Component, props)
   const badge = harness.find(n => n.props.className === 'dsh-rules-version')
   assert.equal(badge.length, 1)
-  assert.equal(badge[0].children[0], 'v1.7.0', 'baked-in version shows before any RPC')
+  assert.equal(badge[0].children[0], 'v1.8.0', 'baked-in version shows before any RPC')
   const button = harness.find(n => n.props['data-action'] === 'update-check')[0]
   assert.equal(button.props['data-update-state'], 'latest')
   assert.deepEqual(button.children.filter(c => typeof c === 'string'), ['已是最新版本'])

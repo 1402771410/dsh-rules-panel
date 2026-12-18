@@ -70,6 +70,11 @@
   - `list`（`data-list` ordered/dash/dot）→ `applyList(kind)`：选中每一行加/替换列表标记；ordered 从 1 递增，dash 为 `- `，dot 为 `· `(U+00B7)；已有标记（`-`、`*`、`+`、todo、`1.`/`1)`、`·`、`•`）先剥掉再加新标记。多行选区每行都加。
   - 只读 / 阅读态不渲染工具栏。
 - **智能退格（Backspace）**：`onEditorKeyDown` 处理无修饰键、无选区的 Backspace：空白行 → 删除该行并把光标放到下一行最左（`lineEnd < value.length` 时删除其换行；最后一行则删前面的换行合并到上一行尾）；有文字行且光标在行尾 → 光标移到 `lineStart + prevIndent`（`prevIndent` = 上一行前导空白长度，clamp 到本行长度）；再次退格（光标正处于该缩进列）→ 光标到下一行最左（`lineEnd + 1`）；其它位置默认删除一个字符。
+- **回车（Enter，v1.8.0）**：`onEditorKeyDown` 处理无修饰键、无选区、光标在行尾的 Enter：
+  - 列表行（`parseListLine` 解析 `^indent (digits[.)] | [-*+·•]) whitespace content`）：`content.trim() === ''`（空列表项）→ 清空整行并把光标放到 `lineStart`（列 0）；有文字 → 插入 `\n + indent + 下一标记`，有序数字 +1 并保留 `.` / `)` 分隔符，`-`/`·` 原字符，`*`/`+`/`•` 亦沿用原字符，光标落在标记之后。
+  - 空白行：长度 0 → 普通换行（插入 `\n`，光标 `pos+1`）；只有空白字符（都来自刚继承的缩进）→ 清空该行空白、光标 `lineStart`。
+  - 普通文字行：插入 `\n + 本行前导空白`，光标落在缩进之后。
+  - 非行尾（`pos !== lineEnd`）、有选区、带修饰键的 Enter 一律不拦截，交浏览器默认。
 - **caret 恢复**：`pendingCaret` ref 保存操作后的选区；`useEffect(..., [activeContent])` 在重渲染后对 areaRef 调 `focus/setSelectionRange`；`moveCaretTo(pos)` 用于不改变内容的纯光标移动。
 - **版本更新**：右上角 `data-action="update-check"` 按钮 → `rpc('update-check')` → 返回 `{ current, latest, hasUpdate, released, notes, tag, page }`；对话框 `data-dsh-rules-update` 列出更新说明与 `data-update-install="<version>"` 按钮 → `rpc('update-install', { version })` → 成功后提示重启 DSH。错误码 `errUpdate*` 六种都在 `ERROR_KEYS` 与两份字典里。
 - 阅读态是安全排版：原始 HTML 当文本、图片不自动加载（保留 Markdown 源）、链接仅 `http(s)` / `mailto`。折叠按标题层级成树，状态只在本次页签会话内（切文件保留，重开重置）。`Ctrl/Cmd+E` 切编辑/阅读，`Ctrl/Cmd+S` 保存，`Ctrl/Cmd+S/E` 写在 `aria-keyshortcuts`；**这两个组合键只在 textarea 聚焦时生效**（`onEditorKeyDown` 绑在编辑区上，事件不冒泡到别处），阅读态下按 `Ctrl/Cmd+E` 想切回编辑需先点「编辑」。编辑区里 `Tab` 插入两个空格并移动光标。分组折叠偏好存在 `localStorage` 键 `dsh-rules-panel:ui` 的 `collapsed`（编辑/阅读的 `mode` 也写进同一个键）。
@@ -89,7 +94,7 @@
 
 ```bash
 node --check update.js
-node test/client.test.mjs     # 17 项：页签、字典、工作区/保存、分组折叠、删除、创建、编辑器工具栏（标题/缩进/表格/列表/退格）、一键总结 UI、阅读折叠、源码约束、检查更新
+node test/client.test.mjs     # 19 项：页签、字典、工作区/保存、分组折叠、删除、创建、编辑器工具栏（标题/缩进/表格/列表/退格/回车）、一键总结 UI、阅读折叠、源码约束、检查更新
 node test/rules.test.mjs      # 9 项：清单、槽位、发现/创建/保存真实文件、冲突与只读、owner 权限、环境变量、软删除
 node test/update.test.mjs     # 7 项：版本比较、多源 URL、检查更新、错误码、校验后原子写入、篡改拒绝、owner 权限
 node test/summarize.test.mjs  # 5 项：prompt、输出清洗、后台完成、取消、失败与缺模型

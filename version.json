@@ -1,14 +1,11 @@
 {
-  "version": "1.7.0",
-  "tag": "v1.7.0",
+  "version": "1.8.0",
+  "tag": "v1.8.0",
   "released": "2026-12-18",
   "notes": [
-    "编辑器工具栏重做：标题（H1/H2/H3）、缩进、表格、有序/无序/点列表按钮回归",
-    "标题快捷键按上方标题自动缩进：二级标题比上方一级标题多缩进两个字符",
-    "缩进快捷键整行缩进两个字符，空行缩进时光标同步后移，支持多行选区",
-    "表格按钮弹出对话框输入行数与列数后插入 Markdown 表格",
-    "列表快捷键在光标行或选中多行添加 1. 2. 3. / - / · 标记",
-    "键盘退格（Backspace）按空白行、行尾缩进位、下一行行首三档处理"
+    "列表行尾回车自动续写：保持缩进，有序列表编号加一，- 与 · 列表沿用同一字符",
+    "回车后未输入再次回车：清除刚添加的列表符号，光标回到最前方",
+    "普通文字行尾回车：下一行延续相同缩进；未输入再次回车则清除该缩进并回到最前方"
   ],
   "files": [
     "client.js",
@@ -26,18 +23,18 @@
     "CHANGELOG.md"
   ],
   "checksums": {
-    "client.js": "4106cc5c98051029aaffec743cad80da2248cbefc8e460f798eb6833694528f8",
+    "client.js": "c2b7d9f7a628f1ddae0364fadfa4367d1c36bfc14199f6f28c8cabc1adab8ec5",
     "index.js": "8ab940d0e5edb77b02928fea2cecca23f728cc6ce4c310e474d84563e888f154",
     "rules.js": "3c5003b83c15fd0a7612c40ad0b1d662381d9a94112a3392229eb695db503479",
     "update.js": "996acb761968bd018905533f3bbd2348e00973ed6d3900227f1373b34aa70e8d",
     "summarize.js": "a62719a5c60d194b15a4bf241dfede166dfde11e4ad3e4c6b101a125aa4eb387",
-    "package.json": "d77ab0890ce6d6a2a2a1af48ba904a76c89c430fad8ef28808396ee60340c763",
+    "package.json": "e37c4fd2659d287474913dee0cab2f3638faf2e6aac15cb7f5bc0e66114ef228",
     "cordis.patch.yml": "b178eb357bb0d023bfea4c6d393e25aa05a066abd026acb98d0160a5460f030b",
     "locale/zh.json": "a70840fcc05dc4f334581d13edf78aef214ed0ab75a3ecb8014aaeb81b3fa660",
     "locale/en.json": "2334ee1e04168585d9484c1338de77d495f58f6fbebc9356eb8209fee94e7323",
     "icon.svg": "f9f6d438513e44e6a528a86fab09c6a584abc1d1fd94f380274ff24e81250331",
-    "README.md": "99db4b5e5542bce5add3ef58fb4015b92a1a9e2410ba876793eab10d8afd78f8",
+    "README.md": "cd14ee12f0de364dbbb9a23cd24beea91541f71131bfd718140cf320849f4897",
     "LICENSE": "e5711ff215bab45a212ad9f81fc10a23b025b854034a954178dcc7db6c71abf7",
-    "CHANGELOG.md": "8a0e3c587069951f05c5beecc8743570e8882ce502b7b8e581de3f314b9fcbdf"
+    "CHANGELOG.md": "df4cdc389519fac184143439525a6c2803352c68a66710af111758ce854c4d3f"
   }
 }
